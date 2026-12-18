@@ -1,0 +1,517 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const messages = {
+  zh: {
+    downloadDestination:'下载到',browserDestination:'浏览器设备',serverDestination:'服务器',browserModeHint:'浏览器管理下载进度，文件通过服务流式传输，服务器不保存文件。',browserPreparing:'正在获取下载地址…', 
+    universalPackage:platform=>'所选平台：'+platform+'。发布者为此版本提供通用包（Universal），文件名和安装命令使用实际包名。',
+    worksWith:'兼容平台',resources:'资源',projectDetails:'项目详情',released:'发布日期',publisher:'发布者',identifier:'唯一标识',loadingFacts:'正在加载扩展信息…',support:'支持',issues:'问题反馈',repository:'代码仓库',homepage:'主页',license:'许可证',changelog:'更新日志',lastCommit:d=>'最近提交：'+d,pullRequests:n=>n+' 个拉取请求',openIssues:n=>n+' 个未解决问题',
+    ratingLabel:(rating,count)=>rating+' / 5，'+count+' 个评分',categories:'分类',tags:'标签',moreInfo:'更多信息',lastUpdated:'更新时间',marketplace:'Marketplace ↗',eyebrow:'VISUAL STUDIO CODE 扩展',
+    searchPlaceholder:'搜索扩展名称、发布者.扩展名，或粘贴 Marketplace 链接',search:'搜索扩展',try:'试试',
+    explore:'探索扩展',source:'来源 Microsoft Marketplace',loadMore:'加载更多',back:'← 返回搜索结果',
+    loadingReadme:'正在加载扩展介绍…',loadingDetail:'正在加载扩展信息…',overview:'扩展介绍',viewMarketplace:'在 Marketplace 查看 ↗',
+    task:'下载任务',downloadTitle:'下载 VSIX',downloadIntro:'选择版本和平台，保存到本地。',platform:'目标平台',version:'版本',
+    latest:'最新稳定版',latestPreview:'最新版本（含预发布版）',preview:'包含预发布版本',output:'保存路径',
+    outputPlaceholder:'downloads/',outputHint:'保存到运行服务的机器，可填目录或 .vsix 文件路径。',
+    redownload:'重新下载并替换已有文件',download:'下载 VSIX',cancel:'停止下载',saveFile:'保存到浏览器设备',
+    install:'VS Code 安装命令',copy:'复制',copied:'已复制',cache:'缓存管理',
+    cacheHint:'清理所选目录的断点缓存，正在下载的包会跳过。',cleanCache:'清理下载缓存',
+    footerRights:'扩展介绍、图标及安装包归各权利人所有。',footerTerms:'下载与使用请遵守相应许可证及商店条款。',footerVerify:'安装前请核验发布者和兼容性。',searching:'正在搜索 Marketplace…',
+    resultCount:(shown,total)=>'已显示 '+shown+' / '+total+' 个扩展',noResults:'没有找到扩展，试试其他关键词或完整扩展 ID。',
+    installs:n=>n+' 次安装',updated:d=>'更新于 '+d,readmeMissing:'该扩展暂未提供介绍。请前往 Marketplace 查看。',
+    upstream_error:'Marketplace 请求失败，请检查网络或代理后重试。',not_found:'未找到资源。',invalid_request:'请求参数无效，请检查扩展 ID、版本和平台。',local_only:'仅允许从本地页面访问服务。',no_package:'该版本没有对应平台的安装包。',download_failed:'下载失败，请检查网络和保存路径后重试。',networkError:'请求失败，请检查网络后重试。',query:'正在查询版本…',connect:'正在等待下载服务器响应…',verify:'正在校验 VSIX…',queued:'排队中…',running:'正在下载…',done:'✅ 下载完成，VSIX 已校验。',
+    cancelled:'下载已停止，下次可从断点继续。',error:'❌ 下载失败',stopping:'正在停止…',cacheDone:(r,l,s)=>'已清理 '+r+' 个断点文件、'+l+' 个锁文件，跳过 '+s+' 个使用中的包。',
+    loading:'加载中…',previewLabel:'预发布',unknown:'等待文件大小',queryTitle:q=>'“'+q+'” 的搜索结果',
+    retryPoll:'暂时无法获取进度，正在重连…',cannotCopy:'请选中命令并复制。'
+  },
+  en: {
+    downloadDestination:'Download to',browserDestination:'Browser device',serverDestination:'Server',browserModeHint:'Your browser manages download progress. The service streams the file without saving it on the server.',browserPreparing:'Preparing download…', 
+    universalPackage:platform=>'Selected platform: '+platform+'. This version is provided as a universal package. The filename and install command use the actual package name.',
+    worksWith:'Works with',resources:'Resources',projectDetails:'Project details',released:'Released on',publisher:'Publisher',identifier:'Unique identifier',loadingFacts:'Loading extension information…',support:'Support',issues:'Issues',repository:'Repository',homepage:'Homepage',license:'License',changelog:'Changelog',lastCommit:d=>'Last commit: '+d,pullRequests:n=>n+' pull requests',openIssues:n=>n+' open issues',
+    ratingLabel:(rating,count)=>rating+' out of 5, '+count+' ratings',categories:'Categories',tags:'Tags',moreInfo:'More information',lastUpdated:'Last updated',marketplace:'Marketplace ↗',eyebrow:'VISUAL STUDIO CODE EXTENSIONS',
+    searchPlaceholder:'Search extensions, publisher.name, or a Marketplace URL',search:'Search',try:'Try',
+    explore:'Explore extensions',source:'From Microsoft Marketplace',loadMore:'Load more',back:'← Back to results',
+    loadingReadme:'Loading the overview…',loadingDetail:'Loading extension details…',overview:'Overview',viewMarketplace:'View on Marketplace ↗',
+    task:'Download task',downloadTitle:'Download VSIX',downloadIntro:'Choose a version and platform. Save it locally.',platform:'Target platform',version:'Version',
+    latest:'Latest stable version',latestPreview:'Latest version (including pre-release)',preview:'Include pre-releases',output:'Save to',
+    outputPlaceholder:'downloads/',outputHint:'Saved on the machine running this service. Enter a folder or .vsix file path.',
+    redownload:'Download again and replace the existing file',download:'Download VSIX',cancel:'Stop download',saveFile:'Save to browser device',
+    install:'Install in VS Code',copy:'Copy',copied:'Copied',cache:'Cache management',
+    cacheHint:'Remove partial downloads from this location. Active packages are skipped.',cleanCache:'Clear download cache',
+    footerRights:'Extension descriptions, icons, and packages belong to their respective rights holders.',footerTerms:'Downloads and use are subject to the applicable licenses and marketplace terms.',footerVerify:'Verify the publisher and compatibility before installing.',searching:'Searching the Marketplace…',
+    resultCount:(shown,total)=>'Showing '+shown+' of '+total+' extensions',noResults:'No extensions found. Try another keyword or an exact extension ID.',
+    installs:n=>n+' installs',updated:d=>'Updated '+d,readmeMissing:'No overview is available. Visit the Marketplace for more information.',
+    upstream_error:'Marketplace request failed. Check your connection or proxy and try again.',not_found:'Resource not found.',invalid_request:'Invalid request. Check the extension ID, version and platform.',local_only:'Access this service from its local page.',no_package:'No compatible package exists for this version and platform.',download_failed:'Download failed. Check your connection and output path, then retry.',networkError:'Request failed. Check your connection and try again.',query:'Looking up the version…',connect:'Waiting for download server response…',verify:'Verifying VSIX…',queued:'Queued…',running:'Downloading…',done:'✅ Download complete. VSIX verified.',
+    cancelled:'Download stopped. Partial data is kept for resuming.',error:'❌ Download failed',stopping:'Stopping…',cacheDone:(r,l,s)=>'Cleared '+r+' partial files and '+l+' lock files. Skipped '+s+' packages in use.',
+    loading:'Loading…',previewLabel:'Pre-release',unknown:'Waiting for file size',queryTitle:q=>'Results for “'+q+'”',
+    retryPoll:'Unable to get progress. Reconnecting…',cannotCopy:'Select and copy the command.'
+  }
+};
+// TODO: Use the browser's first preferred language as the default while preserving manual language switching.
+let language;
+try { language = localStorage.getItem('vsix-language'); } catch {}
+if (!['zh','en'].includes(language)) language = navigator.language.startsWith('zh') ? 'zh' : 'en';
+let items=[], total=0, page=0, query='', detail=null, searchSerial=0, detailSerial=0, job=null, timer=null, previousSample=null;
+let browserResolving=false, browserError=null;
+let pendingSearch=false, cachedCleanup=null, overviewController=null, factsController=null, factsData={};
+const t = (key,...args) => typeof messages[language][key] === 'function' ? messages[language][key](...args) : messages[language][key] || key;
+const number = value => new Intl.NumberFormat(language === 'zh' ? 'zh-CN' : 'en-US').format(value);
+const setText = (id,key,...args) => $(id).textContent=t(key,...args);
+function size(value) {
+  let amount=Number(value)||0;
+  for (const unit of ['B','kB','MB','GB','TB']) {
+    if (amount<1000 || unit==='TB') return amount.toFixed(1)+' '+unit;
+    amount/=1000;
+  }
+}
+function diagnosticError(data,path,requestId){
+  const summary=t(data.code||'networkError');
+  const reason=data.error||data.message||'';
+  const id=data.requestId||data.errorId||requestId||'';
+  const message=[summary,reason!==summary?reason:'',id?'Request ID: '+id:'',path].filter(Boolean).join('\n');
+  const error=new Error(message);
+  error.code=data.code;error.requestId=id;
+  window.VsixDiagnostics?.report({kind:'request',message,path,requestId:id},{send:!id});
+  return error;
+}
+async function request(path, body) {
+  let response;
+  const route=new URL(path,location.origin).pathname;
+  try{
+    response=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }catch(error){
+    throw diagnosticError({code:'networkError',error:error.message},route);
+  }
+  let data;
+  try{data=await response.json();}
+  catch(error){throw diagnosticError({code:'networkError',error:'Invalid JSON response: '+error.message},route,response.headers.get('X-Request-ID'));}
+  if(!response.ok)throw diagnosticError({...data,code:data.code||(response.status===502?'upstream_error':response.status===404?'not_found':'invalid_request')},route,response.headers.get('X-Request-ID'));
+  return data;
+}
+
+function imageFallback(image) {
+  image.onerror=()=>{
+    const placeholder='/static/extension-placeholder.png';
+    if(image.getAttribute('src')!==placeholder)image.src=placeholder;
+  };
+}
+function applyLanguage() {
+  document.documentElement.lang=language==='zh'?'zh-CN':'en';
+  for(const element of document.querySelectorAll('[data-i18n]')) element.textContent=t(element.dataset.i18n);
+  for(const element of document.querySelectorAll('[data-placeholder]')) element.placeholder=t(element.dataset.placeholder);
+  $('query').setAttribute('aria-label',t('search'));
+  $('language').textContent=language==='zh'?'English':'中文';
+  $('platform').querySelector('[value=universal]').textContent=language==='zh'?'所有平台（通用包）':'All platforms (universal)';
+  renderCards();
+  renderSearchState();
+  if(detail){ renderStats(); renderVersions(); if(!detail.readme&&!detail.readmeLoading)$('readme').textContent=t('readmeMissing'); }
+  if(cachedCleanup)$('cache-message').textContent=t('cacheDone',cachedCleanup.removed,cachedCleanup.locks_removed,cachedCleanup.skipped);
+  renderFacts();
+  renderBrowser();
+  if(job) renderJob(job);
+
+}
+$('language').addEventListener('click',()=>{
+  language=language==='zh'?'en':'zh';
+  try{localStorage.setItem('vsix-language',language);}catch{}
+  applyLanguage();
+});
+function renderSearchState(){
+  $('results-title').textContent=query?t('queryTitle',query):t('explore');
+  $('result-status').textContent=pendingSearch?t('searching'):page?(items.length?t('resultCount',number(items.length),number(total)):t('noResults')):'';
+  $('more').textContent=t(pendingSearch?'loading':'loadMore');
+}
+function renderCards(){
+  $('results').replaceChildren();
+  for(const item of items){
+    const card=document.createElement('button'); card.className='card'; card.type='button';
+    const top=document.createElement('div');top.className='card-top';
+    const image=document.createElement('img');image.src=item.icon||'/static/extension-placeholder.png';image.alt='';image.loading='lazy';imageFallback(image);
+    const title=document.createElement('div');title.className='card-title';
+    const name=document.createElement('h3');name.textContent=item.name;
+    const publisher=document.createElement('div');publisher.className='card-publisher';publisher.textContent=item.publisher;
+    title.append(name,publisher);top.append(image,title);
+    const id=document.createElement('div');id.className='card-id';id.textContent=item.id;
+    const description=document.createElement('p');description.className='card-description';description.textContent=item.description;
+    const stats=document.createElement('div');stats.className='card-stats';
+    stats.textContent=[item.installs!=null?t('installs',number(item.installs)):null,item.rating?'★ '+Number(item.rating).toFixed(1):null].filter(Boolean).join('   ·   ');
+    card.append(top,id,description,stats);
+    card.addEventListener('click',()=>{location.hash='/extension/'+encodeURIComponent(item.id);});
+    $('results').append(card);
+  }
+}
+async function search(more=false){
+  const term=$('query').value.trim();
+  
+  const serial=++searchSerial;
+  if(!more){items=[];page=0;total=0;query=term;$('more').hidden=true;renderCards();}
+  pendingSearch=true;renderSearchState();$('search-error').hidden=true;$('more').disabled=true;
+  try{
+    const result=await request('/api/search?'+new URLSearchParams({q:query,page:page+1,pageSize:24}));
+    if(serial!==searchSerial)return;
+    const seen=new Set(items.map(x=>x.id.toLowerCase()));
+    items.push(...result.items.filter(x=>!seen.has(x.id.toLowerCase())));
+    total=result.total;page=result.page;
+    $('more').hidden=!result.hasMore;
+    renderCards();
+  }catch(error){
+    if(serial!==searchSerial)return;
+    $('search-error').textContent=error.message;$('search-error').hidden=false;
+  }finally{
+    if(serial===searchSerial){pendingSearch=false;$('more').disabled=false;renderSearchState();}
+  }
+}
+$('search-form').addEventListener('submit',e=>{e.preventDefault();search();});
+$('more').addEventListener('click',()=>search(true));
+for(const button of document.querySelectorAll('[data-query]'))button.addEventListener('click',()=>{$('query').value=button.dataset.query;search();});
+$('back').addEventListener('click',()=>{location.hash='/';});
+function renderStats(){
+  const stats=[];
+  if(detail.installs!=null){
+    const installs=document.createElement('span');
+    installs.className='install-count';
+    installs.textContent='↓ '+t('installs',number(detail.installs));
+    stats.push(installs);
+  }
+  if(detail.rating!=null){
+    const rating=Math.min(5,Math.max(0,Number(detail.rating)||0));
+    const group=document.createElement('span');group.className='rating-group';
+    group.setAttribute('role','img');
+    const count=detail.ratingCount!=null?number(detail.ratingCount):'—';
+    group.setAttribute('aria-label',t('ratingLabel',rating.toFixed(1),count));
+    group.title=group.getAttribute('aria-label');
+    const stars=document.createElement('span');stars.className='rating-stars';stars.setAttribute('aria-hidden','true');
+    const empty=document.createElement('span');empty.textContent='★★★★★';empty.className='stars-empty';
+    const filled=document.createElement('span');filled.textContent='★★★★★';filled.className='stars-filled';filled.style.width=(rating/5*100)+'%';
+    stars.append(empty,filled);
+    const votes=document.createElement('span');votes.textContent=detail.ratingCount!=null?' ('+count+')':' '+rating.toFixed(1);
+    group.append(stars,votes);stats.push(group);
+  }
+  $('detail-stats').replaceChildren(...stats);
+
+}
+function renderVersions(){
+  const selected=$('version').value;
+  const unique=new Map();
+  for(const version of detail.versions||[]){
+    if(!['universal',$('platform').value].includes(version.platform||'universal'))continue;
+    if(version.preview&&!$('preview').checked)continue;
+    if(!unique.has(version.version))unique.set(version.version,version);
+  }
+  const latest=document.createElement('option');latest.value='';latest.textContent=t($('preview').checked?'latestPreview':'latest');
+  $('version').replaceChildren(latest);
+  for(const version of unique.values()){
+    const option=document.createElement('option');option.value=version.version;
+    option.textContent=version.version+(version.preview?' · '+t('previewLabel'):'');$('version').append(option);
+  }
+  if(unique.has(selected))$('version').value=selected;
+}
+$('platform').addEventListener('change',()=>detail&&renderVersions());
+$('preview').addEventListener('change',()=>detail&&renderVersions());
+function decorateOverview(root){
+  for(const link of root.querySelectorAll('a')){
+    if((link.getAttribute('href')||'').startsWith('#')){
+      link.addEventListener('click',event=>{
+        event.preventDefault();
+        const target=document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+        if(target&&$('readme').contains(target))target.scrollIntoView({behavior:'smooth'});
+      });
+    }else{link.target='_blank';link.rel='noopener noreferrer';}
+  }
+  for(const image of root.querySelectorAll('img')){
+    image.loading='lazy';
+    const wrapper=document.createElement('span');wrapper.className='readme-media is-loading';
+    const loader=document.createElement('span');loader.className='media-loader';
+    loader.setAttribute('aria-hidden','true');
+    const spinner=document.createElement('span');spinner.className='spinner';loader.append(spinner);
+    image.replaceWith(wrapper);wrapper.append(image,loader);
+    function finished(){wrapper.classList.remove('is-loading');loader.remove();}
+    image.addEventListener('load',finished,{once:true});
+    image.addEventListener('error',()=>{image.alt=image.alt||'Image unavailable';finished();},{once:true});
+    if(image.complete)finished();
+  }
+}
+async function streamOverview(result,serial){
+  overviewController=new AbortController();
+  const controller=overviewController;
+  try{
+    const response=await fetch('/api/readme?'+new URLSearchParams({id:result.id,stream:'1'}),{signal:controller.signal});
+    if(!response.ok||!response.body)throw diagnosticError({code:'networkError',error:'Stream unavailable (HTTP '+response.status+')'},'/api/readme',response.headers.get('X-Request-ID'));
+    const reader=response.body.getReader();
+    const decoder=new TextDecoder();
+    let buffer='',finished=false;
+    function consume(line){
+      if(!line.trim())return;
+      const event=JSON.parse(line);
+      if(event.error)throw diagnosticError(event,'/api/readme');
+      if(event.html){
+        const template=document.createElement('template');
+        template.innerHTML=event.html;
+        decorateOverview(template.content);
+        const section=document.createElement('section');
+        section.className='readme-section';
+        section.append(template.content);
+        $('readme').append(section);
+        result.readme+=event.html;
+      }
+      if(event.done)finished=true;
+    }
+    while(true){
+      const {value,done}=await reader.read();
+      if(serial!==detailSerial){await reader.cancel();return;}
+      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      for(let index=0;index<lines.length;index++){
+        if(serial!==detailSerial){await reader.cancel();return;}
+        consume(lines[index]);
+        if(lines[index].includes('html'))await new Promise(resolve=>requestAnimationFrame(resolve));
+      }
+      // Yield a frame after each received batch so content is visible while streaming.
+      if(lines.length)await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(done){if(buffer.trim())consume(buffer);break;}
+    }
+    if(!finished)throw diagnosticError({code:'networkError',error:'Stream ended before completion.'},'/api/readme');
+  }catch(error){
+    if(serial!==detailSerial||error.name==='AbortError')return;
+    window.VsixDiagnostics?.report({kind:'overview',message:error.message,path:'/api/readme',requestId:error.requestId},{send:!error.requestId});
+    const notice=document.createElement('p');notice.className='notice error';notice.textContent=error.message;$('readme').append(notice);
+  }finally{
+    if(serial===detailSerial){
+      result.readmeLoading=false;
+      $('readme-loading').hidden=true;
+      $('readme').removeAttribute('aria-busy');
+      if(!result.readme&&!$('readme').textContent)$('readme').textContent=t('readmeMissing');
+    }
+  }
+}
+function renderDetailFields(result){
+  $('detail-name').textContent=result.name||result.id;
+  $('detail-publisher').textContent=result.publisher||'';
+  $('detail-id').textContent=result.id;
+  $('detail-publisher').href='https://marketplace.visualstudio.com/publishers/'+encodeURIComponent(result.publisherId||result.id.split('.')[0]);
+  $('detail-description').textContent=result.description||'';
+  $('detail-icon').src=result.icon||'/static/extension-placeholder.png';
+  $('listing').href=result.listing||'https://marketplace.visualstudio.com/items?itemName='+encodeURIComponent(result.id);
+  renderStats();renderVersions();
+}
+function factLink(url,label){
+  const link=document.createElement('a');
+  try{if(new URL(url).protocol!=='https:')return document.createTextNode(label);}catch{return document.createTextNode(label);}
+  link.href=url;link.textContent=label;link.target='_blank';link.rel='noopener noreferrer';
+  return link;
+}
+function factDate(value){
+  const date=new Date(value);
+  return value&&!Number.isNaN(date.valueOf())?date.toLocaleString(language==='zh'?'zh-CN':'en-US'):'—';
+}
+function renderFacts(){
+  for(const [key,section] of [['categories','category-section'],['tags','tags-section']]){
+    const values=factsData[key]||[];
+    $(section).hidden=!values.length;
+    $('detail-'+key).replaceChildren(...values.map(value=>{
+      const tag=document.createElement('span');tag.textContent=value;return tag;
+    }));
+  }
+  const platforms=factsData.worksWith||[];
+  $('works-section').hidden=!platforms.length;
+  const labels={'universal':language==='zh'?'通用包':'Universal','win32-x64':'Windows x64','win32-arm64':'Windows ARM','darwin-x64':'Mac (Intel)','darwin-arm64':'Mac Silicon','linux-x64':'Linux x64','linux-arm64':'Linux ARM64','alpine-x64':'Alpine x64','alpine-arm64':'Alpine ARM64','web':'Web'};
+  $('detail-works').textContent=platforms.map(value=>labels[value]||value).join(', ');
+  const resources=factsData.resources||[];
+  $('resources-section').hidden=!resources.length;
+  $('detail-resources').replaceChildren(...resources.map(item=>{
+    const row=document.createElement('li');row.append(factLink(item.url,t(item.key)));return row;
+  }));
+  const project=factsData.project||{};
+  $('project-section').hidden=!project.repository;
+  const rows=[];
+  if(project.repository){
+    const row=document.createElement('li');row.append(factLink(project.repository,project.repository.replace('https://github.com/','')));rows.push(row);
+    if(project.lastCommit){const row=document.createElement('li');row.append(factLink(project.repository.replace(/\/$/,'')+'/commits',t('lastCommit',factDate(project.lastCommit))));rows.push(row);}
+    for(const [key,path,label] of [['pullRequests','pulls','pullRequests'],['issues','issues','openIssues']]){
+      if(project[key]!=null){const row=document.createElement('li');row.append(factLink(project.repository.replace(/\/$/,'')+'/'+path,t(label,number(project[key]))));rows.push(row);}
+    }
+  }
+  $('detail-project').replaceChildren(...rows);
+  const info=factsData.moreInfo;
+  $('more-info-section').hidden=!info;
+  if(info){
+    $('latest-version').textContent=info.version||'—';
+    $('released-date').textContent=factDate(info.released);
+    $('updated-date').textContent=factDate(info.updated);
+    $('facts-publisher').textContent=info.publisher||'—';
+    $('facts-id').textContent=info.id||'—';
+  }
+}
+async function streamFacts(id,serial){
+  factsController=new AbortController();
+  const controller=factsController;
+  try{
+    const response=await fetch('/api/facts?'+new URLSearchParams({id,stream:'1'}),{signal:controller.signal});
+    if(!response.ok||!response.body)throw diagnosticError({code:'upstream_error',error:'Stream unavailable (HTTP '+response.status+')'},'/api/facts',response.headers.get('X-Request-ID'));
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let buffer='',finished=false;
+    function consume(line){
+      if(!line.trim())return;
+      const event=JSON.parse(line);
+      if(event.error)throw diagnosticError(event,'/api/facts');
+      if(event.section){factsData[event.section]=event.data;renderFacts();}
+      if(event.done)finished=true;
+    }
+    while(true){
+      const {value,done}=await reader.read();
+      if(serial!==detailSerial){await reader.cancel();return;}
+      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      for(const line of lines){
+        if(serial!==detailSerial){await reader.cancel();return;}
+        consume(line);
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      }
+      if(done){if(buffer.trim())consume(buffer);break;}
+    }
+    if(!finished)throw diagnosticError({code:'networkError',error:'Stream ended before completion.'},'/api/facts');
+  }catch(error){
+    if(serial!==detailSerial||error.name==='AbortError')return;
+    window.VsixDiagnostics?.report({kind:'facts',message:error.message,path:'/api/facts',requestId:error.requestId},{send:!error.requestId});
+    $('facts-error').textContent=error.message;$('facts-error').hidden=false;
+  }finally{if(serial===detailSerial)$('facts-loading').hidden=true;}
+}
+async function route(){
+  const match=location.hash.match(/^#\/extension\/(.+)$/);
+  const serial=++detailSerial;
+  if(overviewController){overviewController.abort();overviewController=null;}
+  if(factsController){factsController.abort();factsController=null;}
+  $('browse').hidden=Boolean(match);$('detail').hidden=!match;
+  if(!match)return;
+  const id=decodeURIComponent(match[1]);
+  const seed=items.find(item=>item.id.toLowerCase()===id.toLowerCase());
+  detail={...(seed||{}),id,versions:[],categories:[],tags:[],readme:'',readmeLoading:true};
+  $('detail-error').hidden=true;
+  $('detail-content').hidden=false;
+  $('facts-loading').hidden=false;
+  $('facts-error').hidden=true;factsData={};renderFacts();
+  $('version').value='';
+  renderDetailFields(detail);
+  $('readme').replaceChildren();
+  $('readme').setAttribute('aria-busy','true');
+  $('readme-loading').hidden=false;
+  $('job-panel').hidden=!job||$('download-mode').value!=='server';
+  browserError=null;renderBrowser();
+  $('download-button').disabled=browserResolving||Boolean($('download-mode').value==='server'&&job&&['queued','running'].includes(job.status));
+  if(job)renderJob(job);
+  window.scrollTo({top:0});
+  streamOverview(detail,serial);
+  streamFacts(id,serial);
+  try{
+    const result=await request('/api/detail?'+new URLSearchParams({id}));
+    if(serial!==detailSerial)return;
+    const {readme,readmeUrl,...fields}=result;
+    Object.assign(detail,fields);
+    renderDetailFields(detail);
+  }catch(error){
+    if(serial!==detailSerial)return;
+    $('detail-error').textContent=error.message;$('detail-error').hidden=false;
+  }
+}
+imageFallback($('detail-icon'));
+window.addEventListener('hashchange',route);
+function renderJob(value){
+  $('job-panel').hidden=$('download-mode').value!=='server';
+  if(value.status==='error')window.VsixDiagnostics?.report({kind:'download',message:value.message||t('download_failed'),path:'/api/jobs/'+value.job,requestId:value.errorId},{send:false});
+  const active=['queued','running'].includes(value.status);
+  $('download-button').disabled=browserResolving||(active&&$('download-mode').value==='server');$('cancel').hidden=!active;
+  $('job-status').textContent=value.status==='error'?t('error')+': '+(t(value.error_code||'download_failed')+(value.message?' · '+value.message:'')+(value.errorId?' [Request ID: '+value.errorId+']':'')):t(value.status==='running'?((value.phase==='download'?'running':value.phase)||'running'):value.status);
+  const received=Number(value.received)||0,totalBytes=Number(value.total)||0;
+  $('progress-bar').style.width=totalBytes?Math.min(100,received/totalBytes*100)+'%':'0%';
+  $('progress-size').textContent=totalBytes?(received/1e6).toFixed(1)+'/'+(totalBytes/1e6).toFixed(1)+' MB · '+Math.min(100,received/totalBytes*100).toFixed(1)+'%':received?size(received):t('unknown');
+  const speed=value._speed||0;
+  $('progress-speed').textContent=active&&speed>0?size(speed)+'/s'+(totalBytes?' · '+Math.ceil(Math.max(0,totalBytes-received)/speed)+'s':''):'';
+  $('job-meta').textContent=[t('task'),value.extension,value.version,value.platform].filter(Boolean).join(' · ');
+  const requested=value.requestedPlatform||value.platform;
+  const universal=value.platform==='universal'&&requested!=='universal';
+  $('job-platform-note').hidden=!universal;
+  $('job-platform-note').textContent=universal?t('universalPackage',requested):'';
+
+  $('job-path').textContent=value.output||value.filename||'';
+  $('save-file').hidden=value.status!=='done';
+  $('save-file').href=value.url||'/api/jobs/'+value.job+'/file';
+  const linux=['linux-','alpine-'].some(prefix=>(value.requestedPlatform||value.platform||'').startsWith(prefix));
+  $('install-section').hidden=value.status!=='done'||!linux;
+  const path=value.output||value.filename||'';
+  $('install').value='code --install-extension '+ "'"+path.replace(/'/g,"'\\''")+"'";
+}
+async function poll(){
+  if(!job)return;
+  const id=job.job;
+  try{
+    const value=await request('/api/jobs/'+id);
+    if(!job||id!==job.job)return;
+    const now=performance.now();
+    if(previousSample&&value.received>=previousSample.received)value._speed=(value.received-previousSample.received)/((now-previousSample.time)/1000);
+    previousSample={time:now,received:value.received||0};
+    value.extension=value.extension||job.extension;value.requestedPlatform=value.requestedPlatform||job.requestedPlatform;job=value;renderJob(value);
+    if(['queued','running'].includes(value.status))timer=setTimeout(poll,700);
+  }catch(error){$('job-status').textContent=t('retryPoll');timer=setTimeout(poll,2500);}
+}
+function renderBrowser(){
+  $('browser-status').hidden=$('download-mode').value!=='browser'||!browserError;
+  $('browser-status').textContent=browserError||'';
+  $('download-button').textContent=t(browserResolving?'browserPreparing':'download');
+}
+function updateDestination(){
+  const browser=$('download-mode').value==='browser';
+  $('server-options').hidden=browser;
+  $('server-cache').hidden=browser;
+  $('browser-mode-hint').hidden=!browser;
+  $('job-panel').hidden=browser||!job;
+  $('download-button').disabled=browserResolving||(!browser&&Boolean(job&&['queued','running'].includes(job.status)));
+  renderBrowser();
+}
+$('download-mode').addEventListener('change',updateDestination);
+async function downloadToBrowser(){
+  const serial=detailSerial;
+  browserResolving=true;browserError=null;
+  $('download-button').disabled=true;renderBrowser();
+  try{
+    const result=await request('/api/browser-download',{id:detail.id,version:$('version').value,platform:$('platform').value,preview:$('preview').checked});
+    if(serial!==detailSerial)return;
+    const link=document.createElement('a');
+    link.href=result.url;link.download=result.filename;link.hidden=true;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }catch(error){
+    if(serial===detailSerial)browserError=t('error')+': '+error.message;
+  }finally{browserResolving=false;updateDestination();}
+}
+$('download-form').addEventListener('submit',async event=>{
+  event.preventDefault();if(!detail)return;
+  if($('download-mode').value==='browser'){await downloadToBrowser();return;}
+  if(job&&['queued','running'].includes(job.status))return;
+  $('download-button').disabled=true;$('job-panel').hidden=false;$('save-file').hidden=true;$('install-section').hidden=true;setText('job-status','queued');
+  clearTimeout(timer);job=null;
+  try{
+    const result=await request('/api/download',{id:detail.id,version:$('version').value,platform:$('platform').value,preview:$('preview').checked,redownload:$('redownload').checked,output:$('output').value.trim()});
+    clearTimeout(timer);previousSample=null;job={...result,extension:detail.id.toLowerCase(),requestedPlatform:$('platform').value};renderJob(job);poll();
+  }catch(error){$('job-status').textContent=t('error')+': '+error.message;$('download-button').disabled=false;}
+});
+$('cancel').addEventListener('click',async()=>{
+  if(!job)return;$('cancel').disabled=true;
+  try{setText('job-status','stopping');await request('/api/jobs/'+job.job+'/cancel',{});await poll();}
+  catch(error){$('job-status').textContent=error.message;}
+  finally{$('cancel').disabled=false;}
+});
+$('clean-cache').addEventListener('click',async()=>{
+  $('clean-cache').disabled=true;
+  try{
+    const result=await request('/api/cache/clean',{output:$('output').value.trim()});
+    cachedCleanup=result;$('cache-message').textContent=t('cacheDone',result.removed,result.locks_removed,result.skipped);
+  }catch(error){$('cache-message').textContent=error.message;}
+  finally{$('clean-cache').disabled=false;}
+});
+$('copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('install').value);setText('copy','copied');setTimeout(()=>setText('copy','copy'),1500);}
+  catch{$('install').select();$('copy').textContent=t('cannotCopy');}
+});
+document.documentElement.dataset.appReady='true';
+applyLanguage();route();
+$('query').value='';search();

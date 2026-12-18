@@ -1,0 +1,54 @@
+:root { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #29384b; background: #f3f6fa; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1160px; margin: auto; padding: 36px; }
+header { margin-bottom: 30px; }
+header a { color: #496c92; font-size: 13px; text-decoration: none; }
+h1 { font-size: 26px; margin: 20px 0 10px; font-weight: 600; }
+header p { color: #718096; font-size: 14px; }
+.options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.option { border: 1px solid #dce4ed; border-radius: 12px; background: #fff; overflow: hidden; }
+.option-label { padding: 20px 24px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.option-label h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.option-label > span { color: #8a97a6; font-size: 11px; }
+.display { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 24px 14px; }
+.wordmark { display: inline-flex; align-items: flex-end; gap: 1px; white-space: nowrap; }
+.wordmark img { width: 59px; height: 59px; object-fit: contain; margin-right: -5px; }
+.animated-text { font-size: 31px; font-weight: 400; color: #315c91; letter-spacing: -.9px; }
+.animated-text strong { font-weight: 750; }
+.suffix { font-weight: 400; }
+.navbar { border-top: 1px solid #eef1f5; margin: 0 20px; padding: 17px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.navbar > span { color: #99a2ae; font-size: 11px; }
+.small img { width: 34px; height: 34px; margin-right: -3px; }
+.small .animated-text { font-size: 20px; letter-spacing: -.55px; }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .animated-text { background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; background-size: 300% 100%; animation: color-flow 8s linear infinite; }
+  .scheme-a .animated-text { background-image: linear-gradient(100deg,#e84b2a 0%,#1a8fd6 22%,#649e12 44%,#c68b00 66%,#e84b2a 88%,#1a8fd6 100%); }
+  .scheme-b .animated-text { background-image: linear-gradient(100deg,#ba6350 0%,#668bb1 25%,#6b9771 50%,#ac8c43 75%,#ba6350 100%); animation-duration: 14s; }
+  .scheme-c .animated-text { background-image: linear-gradient(120deg,#176fae 0%,#5467c1 25%,#a74787 45%,#207f86 65%,#176fae 100%); animation-duration: 10s; }
+  .scheme-d .animated-text { background-image: linear-gradient(105deg,#315276 0%,#315276 32%,#db5638 40%,#b98c13 46%,#62982c 52%,#168ecc 58%,#315276 66%,#315276 100%); animation: color-sheen 7s ease-in-out infinite; }
+}
+@keyframes color-flow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes color-sheen { 0%,15% { background-position: 100% 50%; } 85%,100% { background-position: 0% 50%; } }
+@media(max-width:760px) {
+  main { padding: 24px 16px; }
+  .options { grid-template-columns: 1fr; }
+  .display { min-height: 150px; }
+  .animated-text { font-size: 28px; }
+  .wordmark img { width: 51px; height: 51px; }
+  .small img { width: 34px; height: 34px; }
+}
+@media(prefers-reduced-motion:reduce) { .animated-text { animation: none !important; } }
+
+.preview-symbol { display: block; position: relative; width: 46px; height: 41px; overflow: hidden; flex-shrink: 0; }
+.wordmark .preview-symbol img { position: absolute; width: 53.2px; height: 53.2px; left: -3.6px; top: -7.7px; margin: 0; max-width: none; }
+.animated-text { line-height: 1; transform: translateY(3px); }
+.small .preview-symbol { width: 30px; height: 27px; }
+.small .preview-symbol img { width: 34.7px; height: 34.7px; left: -2.35px; top: -5px; }
+.small .animated-text { transform: translateY(2px); }
+@media(max-width:760px) {
+  .preview-symbol { width: 42px; height: 37.5px; }
+  .wordmark .preview-symbol img { width: 48.6px; height: 48.6px; left: -3.3px; top: -7px; }
+  .small .preview-symbol { width: 30px; height: 27px; }
+  .small .preview-symbol img { width: 34.7px; height: 34.7px; left: -2.35px; top: -5px; }
+}

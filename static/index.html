@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173e45">
+<title>VSIX Downloader</title>
+<link rel="icon" href="/static/icon-lightning.png" type="image/png">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/health.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="header-inner">
+<a href="#/" class="brand" aria-label="VSIX Downloader"><span class="brand-symbol"><img src="/static/icon-lightning.png" alt=""></span><span class="brand-wordmark"><strong>SIX</strong><span class="brand-light"> Downloader</span></span></a>
+<div class="header-actions"><a href="https://marketplace.visualstudio.com/vscode" target="_blank" rel="noopener noreferrer" data-i18n="marketplace">Marketplace ↗</a><button id="language" class="language" aria-label="Switch language">English</button></div>
+</div></header>
+<main>
+<section id="browse">
+<div class="hero">
+<div class="container hero-content"><span class="eyebrow" data-i18n="eyebrow">VISUAL STUDIO CODE 扩展</span>
+<form id="search-form" class="search-form"><span class="search-symbol" aria-hidden="true">⌕</span><input id="query" type="search" required autocomplete="off" data-placeholder="searchPlaceholder" aria-label="Search extensions"><button class="primary" data-i18n="search">搜索扩展</button></form>
+<div class="suggestions"><span data-i18n="try">试试</span><button data-query="claude">Claude</button><button data-query="codex">Codex</button><button data-query="python">Python</button><button data-query="theme">Themes</button></div>
+</div></div>
+<div class="container results-section"><div class="result-heading"><div><h2 id="results-title" data-i18n="explore">探索扩展</h2><p id="result-status" class="muted" role="status" aria-live="polite"></p></div><span class="source-caption" data-i18n="source">来源 Microsoft Marketplace</span></div>
+<div id="search-error" class="notice error" hidden role="alert"></div>
+<div id="results" class="cards"></div>
+<div class="pagination"><button id="more" class="secondary" hidden data-i18n="loadMore">加载更多</button></div>
+</div>
+</section>
+<section id="detail" class="container detail-page" hidden>
+<button id="back" class="text-button back" data-i18n="back">← 返回搜索结果</button>
+
+<div id="detail-error" class="notice error" hidden role="alert"></div>
+<div id="detail-content" hidden>
+<div class="extension-heading"><img id="detail-icon" class="extension-icon" alt=""><div class="extension-heading-text"><h1 id="detail-name"></h1><div class="extension-metadata"><a id="detail-publisher" class="publisher" target="_blank" rel="noopener noreferrer"></a><div id="detail-stats" class="stats"></div></div><p id="detail-id" class="extension-id"></p><p id="detail-description" class="detail-description"></p></div></div>
+<div class="detail-grid"><article class="overview-panel"><div class="tabs"><h2 data-i18n="overview">扩展介绍</h2><a id="listing" target="_blank" rel="noopener noreferrer" data-i18n="viewMarketplace">在 Marketplace 查看 ↗</a></div><div id="readme" class="readme"></div><div id="readme-loading" class="readme-loader" hidden role="status"><span class="spinner" aria-hidden="true"></span><span data-i18n="loadingReadme">正在加载扩展介绍…</span></div></article>
+<aside class="detail-sidebar"><section class="download-panel">
+<h2 data-i18n="downloadTitle">下载 VSIX</h2>
+<p class="muted panel-intro" data-i18n="downloadIntro">选择版本和平台，保存到本地。</p>
+<form id="download-form">
+<label for="download-mode" data-i18n="downloadDestination">下载到</label>
+<select id="download-mode"><option value="browser" data-i18n="browserDestination">浏览器设备</option><option value="server" data-i18n="serverDestination">服务器</option></select>
+<small id="browser-mode-hint" data-i18n="browserModeHint">浏览器管理下载进度，文件通过服务流式传输，服务器不保存文件。</small>
+<label for="platform" data-i18n="platform">目标平台</label><select id="platform">
+<option value="linux-x64">Linux 64 bit</option><option value="linux-arm64">Linux ARM 64</option>
+<option value="alpine-x64">Alpine Linux 64 bit</option><option value="alpine-arm64">Alpine ARM 64</option>
+<option value="darwin-x64">Mac (Intel)</option><option value="darwin-arm64">Mac Silicon</option>
+<option value="win32-x64">Windows 64 bit</option><option value="win32-arm64">Windows ARM</option>
+<option value="universal">Universal</option>
+</select>
+<label for="version" data-i18n="version">版本</label><select id="version"><option value="" data-i18n="latest">最新稳定版</option></select>
+<label class="checkbox"><input id="preview" type="checkbox"><span data-i18n="preview">包含预发布版本</span></label>
+<div id="server-options" hidden><label for="output" data-i18n="output">保存路径</label><input id="output" data-placeholder="outputPlaceholder" placeholder="downloads/"><small data-i18n="outputHint">保存到运行服务的机器，可填目录或 .vsix 文件路径。</small>
+<label class="checkbox"><input id="redownload" type="checkbox"><span data-i18n="redownload">重新下载并替换已有文件</span></label>
+</div>
+<button id="download-button" class="primary full" type="submit" data-i18n="download">下载 VSIX</button>
+</form>
+<p id="browser-status" class="notice error" hidden role="alert"></p>
+<div id="job-panel" class="job-panel" hidden aria-live="polite">
+<p id="job-status"></p><div class="progress-track"><div id="progress-bar"></div></div><div class="progress-info"><span id="progress-size"></span><span id="progress-speed"></span></div>
+<p id="job-meta" class="muted"></p><p id="job-platform-note" class="platform-note" hidden></p><p id="job-path" class="path"></p>
+<button id="cancel" class="text-button" data-i18n="cancel">停止下载</button>
+<a id="save-file" class="secondary full" hidden data-i18n="saveFile">保存到浏览器设备</a>
+<div id="install-section" hidden><label for="install" data-i18n="install">VS Code 安装命令</label><div class="copy-row"><input id="install" readonly><button id="copy" class="secondary" data-i18n="copy">复制</button></div></div>
+</div>
+<details id="server-cache" class="cache-tools" hidden><summary data-i18n="cache">缓存管理</summary><p class="muted" data-i18n="cacheHint">清理所选目录的断点缓存，正在下载的包会跳过。</p><button id="clean-cache" class="secondary" data-i18n="cleanCache">清理下载缓存</button><p id="cache-message" role="status"></p></details>
+</section>
+<section class="extension-facts" aria-label="Extension information">
+<div id="facts-error" class="notice error" hidden role="alert"></div>
+<div id="category-section" hidden><h3 data-i18n="categories">分类</h3><div id="detail-categories" class="metadata-tags"></div></div>
+<div id="tags-section" hidden><h3 data-i18n="tags">标签</h3><div id="detail-tags" class="metadata-tags"></div></div>
+<div id="works-section" hidden><h3 data-i18n="worksWith">兼容平台</h3><p id="detail-works"></p></div>
+<div id="resources-section" hidden><h3 data-i18n="resources">资源</h3><ul id="detail-resources" class="fact-links"></ul></div>
+<div id="project-section" hidden><h3 data-i18n="projectDetails">项目详情</h3><ul id="detail-project" class="fact-links"></ul></div>
+<div id="more-info-section" hidden><h3 data-i18n="moreInfo">更多信息</h3><dl>
+<dt data-i18n="version">版本</dt><dd id="latest-version"></dd>
+<dt data-i18n="released">发布日期</dt><dd id="released-date"></dd>
+<dt data-i18n="lastUpdated">更新时间</dt><dd id="updated-date"></dd>
+<dt data-i18n="publisher">发布者</dt><dd id="facts-publisher"></dd>
+<dt data-i18n="identifier">唯一标识</dt><dd id="facts-id"></dd>
+</dl></div>
+<div id="facts-loading" class="facts-progress" hidden role="status"><span class="spinner" aria-hidden="true"></span><span data-i18n="loadingFacts">正在加载扩展信息…</span></div>
+</section></aside></div></div>
+</section>
+</main>
+<footer class="container">
+<span class="footer-brand">VSIX Downloader</span>
+<div class="footer-disclaimer">
+<p data-i18n="footerRights">扩展介绍、图标及安装包归各权利人所有。</p>
+<p data-i18n="footerTerms">下载与使用请遵守相应许可证及商店条款。</p>
+<p data-i18n="footerVerify">安装前请核验发布者和兼容性。</p>
+</div>
+</footer>
+</body></html>

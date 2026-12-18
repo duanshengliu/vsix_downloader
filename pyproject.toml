@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vsix-downloader"
+version = "0.1.0"
+description = "Browse Visual Studio Marketplace and download verified VSIX packages locally"
+requires-python = ">=3.10"
+dependencies = ["portalocker>=2.8,<4", "markdown-it-py>=3,<5", "bleach>=4.1,<7"]
+
+[project.scripts]
+vsix-downloader = "vsix_downloader.cli:main"
+
+[tool.setuptools]
+packages = ["vsix_downloader"]
+package-dir = {vsix_downloader = "."}
+
+[tool.setuptools.package-data]
+vsix_downloader = ["static/*"]
