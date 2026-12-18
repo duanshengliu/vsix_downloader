@@ -17,4 +17,4 @@ packages = ["vsix_downloader"]
 package-dir = {vsix_downloader = "."}
 
 [tool.setuptools.package-data]
-vsix_downloader = ["static/*"]
+vsix_downloader = ["static/*", "static/vendor/*"]

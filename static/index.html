@@ -1,17 +1,20 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-runtime="static">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#173e45">
 <title>VSIX Downloader</title>
-<link rel="icon" href="/static/icon-lightning.png" type="image/png">
-<link rel="stylesheet" href="/static/app.css">
-<script src="/static/health.js" defer></script>
-<script src="/static/app.js" defer></script>
+<link rel="icon" href="./icon-lightning.png" type="image/png">
+<link rel="stylesheet" href="./app.css">
+<script src="./health.js" defer></script>
+<script src="./vendor/marked.min.js" defer></script>
+<script src="./vendor/purify.min.js" defer></script>
+<script src="./marketplace-browser.js" defer></script>
+<script src="./app.js" defer></script>
 </head>
 <body>
 <header class="topbar"><div class="header-inner">
-<a href="#/" class="brand" aria-label="VSIX Downloader"><span class="brand-symbol"><img src="/static/icon-lightning.png" alt=""></span><span class="brand-wordmark"><strong>SIX</strong><span class="brand-light"> Downloader</span></span></a>
+<a href="#/" class="brand" aria-label="VSIX Downloader"><span class="brand-symbol"><img src="./icon-lightning.png" alt=""></span><span class="brand-wordmark"><strong>SIX</strong><span class="brand-light"> Downloader</span></span></a>
 <div class="header-actions"><a href="https://marketplace.visualstudio.com/vscode" target="_blank" rel="noopener noreferrer" data-i18n="marketplace">Marketplace ↗</a><button id="language" class="language" aria-label="Switch language">English</button></div>
 </div></header>
 <main>

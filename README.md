@@ -22,6 +22,21 @@ A local web interface and command-line tool for finding and downloading VS Code 
 - 可选服务器保存及 CLI 下载，支持续传、缓存、包身份与 ZIP 完整性校验。
 - 请求编号、耗时、错误堆栈及浏览器故障回传日志。
 
+## GitHub Pages 在线版
+
+同一份 `static/` 前端支持 GitHub Pages。在线模式由浏览器直接访问 Marketplace，保留搜索、图文介绍、版本和平台选择、中英切换及官方下载。
+
+1. 将项目目录中的文件提交到 GitHub 仓库根目录，确保根目录下包含 `static/` 和 `.github/workflows/deploy-pages.yml`。
+2. 在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
+3. 推送 `main` 分支，或在 Actions 中手动运行 **Deploy GitHub Pages**。
+4. 部署完成后访问 `https://duanshengliu.github.io/vsix_downloader/`。Fork 后使用自己的 GitHub 用户名和仓库名。
+
+工作流直接发布 `static/`，无需创建 `docs/` 或安装 Python 后端。网页资源使用相对路径，支持仓库子路径。部署配置参考 [GitHub Pages 官方文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
+
+在线版直接下载官方文件，文件名由官方响应决定，可能不包含平台后缀。在线版不提供服务器保存、服务器缓存和完整包校验。浏览器跨域策略、网络环境及上游接口变化可能影响请求，失败时可以使用下方的本地 Python 模式。在线版诊断记录在浏览器控制台，本地模式继续支持服务端日志。
+
+Markdown 渲染与 HTML 清洗库随前端打包，其许可证位于 `static/vendor/`。运行模式由页面标记自动选择，Python 服务会将标记设置为本地模式。
+
 ## 安装与启动
 
 需要 Python 3.10 或更高版本，以及访问 Marketplace 和扩展资源的网络连接。在包含本 README 和 `pyproject.toml` 的项目目录执行安装。
@@ -53,7 +68,7 @@ vsix-downloader web --port 8766 --no-browser -o ./packages
 
 ### 浏览器设备
 
-默认下载方式。服务端解析官方安装包地址后将数据流式转发给浏览器，不在服务器落盘。浏览器管理保存位置和进度。
+本地网页的默认下载方式。服务端解析官方安装包地址后将数据流式转发给浏览器，不在服务器落盘。浏览器管理保存位置和进度。GitHub Pages 在线版由浏览器直接访问官方下载地址。
 
 此模式检查 ZIP 文件头及传输长度，并按需解开外层 GZIP；不会对整个安装包执行完整 CRC 或包身份校验。
 
@@ -143,7 +158,7 @@ Python 网络请求遵循环境代理配置。macOS 或 Linux shell 示例为当
 HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 vsix-downloader
 ```
 
-网络请求由运行服务或 CLI 的机器发起。可选的 GitHub 统计在超时或受限时会降级，其他信息仍可显示。
+本地模式的网络请求由运行服务或 CLI 的机器发起，GitHub Pages 在线模式由用户浏览器发起。可选的 GitHub 统计在超时或受限时会降级，其他信息仍可显示。
 
 服务端日志包含请求编号、耗时、HTTP 错误及异常堆栈。浏览器会回传样式失效、必要资源加载失败和脚本异常，方便关联排查。
 
@@ -155,6 +170,14 @@ HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 vsix-download
 
 ```bash
 python -m unittest discover -s tests -v
+```
+
+可选的浏览器验收包含真实 Marketplace 跨域请求。在已安装 Playwright 与 Chromium 的环境中运行。
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+VSIX_BROWSER_TESTS=1 python -m unittest discover -s tests -p test_static_browser.py -v
 ```
 
 当前已在 Linux 上验证测试与浏览器下载流程。Windows/macOS 使用跨平台文件锁实现，尚未完成实机验证。

@@ -22,6 +22,21 @@ Installing extensions across machines, preparing offline packages, and using his
 - Optional server-side and CLI downloads with resuming, caching, package identity checks, and ZIP integrity verification.
 - Diagnostic logs with request IDs, durations, exception traces, and browser error reports.
 
+## GitHub Pages
+
+The same `static/` frontend also runs on GitHub Pages. The browser connects directly to the Marketplace for search, illustrated descriptions, version and platform selection, language switching, and official downloads.
+
+1. Commit the project directory contents to the repository root, including `static/` and `.github/workflows/deploy-pages.yml`.
+2. Under **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
+3. Push to `main`, or manually run **Deploy GitHub Pages** from Actions.
+4. After deployment, visit `https://duanshengliu.github.io/vsix_downloader/`. For a fork, substitute your GitHub username and repository name.
+
+The workflow publishes `static/` directly. It requires no `docs/` directory or Python backend. Relative asset paths support repository subpaths. See the [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+The online version downloads official files directly. Filenames are supplied by the official download response and may omit the platform suffix. Server-side saving, server caches, and full package verification are available in the local Python mode. Browser cross-origin policies, network conditions, and upstream API changes can affect online requests. Use local mode if needed. Online diagnostics go to the browser console; local mode also provides server logs.
+
+Markdown rendering and HTML sanitization libraries are bundled with the frontend. Their licenses are included under `static/vendor/`. The page selects its runtime automatically, and the Python service marks its pages as local mode.
+
 ## Installation and startup
 
 Requires Python 3.10 or later and network access to the Marketplace and extension resources. Run the following commands from the project directory containing this README and `pyproject.toml`.
@@ -53,7 +68,7 @@ The server listens on the local loopback interface. For remote use, forward the 
 
 ### Browser device
 
-This is the default destination. The service resolves the official package URL and streams the data to your browser without saving it on the server. Your browser manages the save location and download progress.
+This is the default destination in local web mode. The service resolves the official package URL and streams the data to your browser without saving it on the server. Your browser manages the save location and download progress. On GitHub Pages, the browser accesses the official download URL directly.
 
 This mode checks the ZIP header and transfer length, and decodes an outer GZIP wrapper when needed. It does not perform a full package CRC or package identity check.
 
@@ -143,7 +158,7 @@ Python network requests follow the environment proxy configuration. For example,
 HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 vsix-downloader
 ```
 
-Network requests originate from the machine running the service or CLI. Optional GitHub statistics degrade gracefully when requests time out or are rate-limited, allowing other information to remain available.
+In local mode, network requests originate from the machine running the service or CLI. On GitHub Pages, requests originate from the user’s browser. Optional GitHub statistics degrade gracefully when requests time out or are rate-limited, allowing other information to remain available.
 
 Server logs include request IDs, durations, HTTP errors, and exception traces. The browser also reports missing styles, required resource failures, and script errors to help correlate problems.
 
@@ -155,6 +170,14 @@ After installation, run the tests from the project directory.
 
 ```bash
 python -m unittest discover -s tests -v
+```
+
+Optional browser acceptance tests include real Marketplace CORS requests. Run them with Playwright and Chromium installed.
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+VSIX_BROWSER_TESTS=1 python -m unittest discover -s tests -p test_static_browser.py -v
 ```
 
 Tests and browser downloads have been verified on Linux. Windows and macOS use a cross-platform file-lock implementation but have not yet been tested on actual machines.

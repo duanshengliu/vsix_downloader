@@ -8,7 +8,7 @@
     seen.add(key);
     if(seen.size>100)seen.delete(seen.values().next().value);
     console.error('[VSIX Downloader]',record);
-    if(send)fetch('/api/client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record)}).catch(()=>{});
+    if(send&&document.documentElement.dataset.runtime==='local')fetch('/api/client-error',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record)}).catch(()=>{});
   }
   window.VsixDiagnostics={report};
   window.addEventListener('error',event=>{

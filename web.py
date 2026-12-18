@@ -35,6 +35,9 @@ STATIC_TYPES = {
     "brand-preview.css": "text/css",
     "app.css": "text/css",
     "app.js": "text/javascript",
+    "marketplace-browser.js": "text/javascript",
+    "vendor/marked.min.js": "text/javascript",
+    "vendor/purify.min.js": "text/javascript",
     "health.js": "text/javascript",
     "icon.svg": "image/svg+xml",
     "icon-b1.png": "image/png",
@@ -404,6 +407,8 @@ class Handler(BaseHTTPRequestHandler):
         name = parts.path.removeprefix("/").removeprefix("static/") or "index.html"
         if name in STATIC_TYPES:
             content = files(__package__).joinpath("static", name).read_bytes()
+            if name == "index.html":
+                content = content.replace(b'data-runtime="static"', b'data-runtime="local"')
             kind = STATIC_TYPES[name]
             self.headers_for(200, kind + "; charset=utf-8", len(content))
             self.end_headers()

@@ -1,7 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const STATIC_MODE=document.documentElement.dataset.runtime!=='local';
+const asset=name=>new URL('./'+name,document.baseURI).href;
 const messages = {
   zh: {
+    staticBrowserHint:'浏览器直接从官方商店下载，进度和保存位置由浏览器管理。',cors_error:'浏览器无法访问 Marketplace，请检查网络，或使用本地 Python 模式。',
     downloadDestination:'下载到',browserDestination:'浏览器设备',serverDestination:'服务器',browserModeHint:'浏览器管理下载进度，文件通过服务流式传输，服务器不保存文件。',browserPreparing:'正在获取下载地址…', 
     universalPackage:platform=>'所选平台：'+platform+'。发布者为此版本提供通用包（Universal），文件名和安装命令使用实际包名。',
     worksWith:'兼容平台',resources:'资源',projectDetails:'项目详情',released:'发布日期',publisher:'发布者',identifier:'唯一标识',loadingFacts:'正在加载扩展信息…',support:'支持',issues:'问题反馈',repository:'代码仓库',homepage:'主页',license:'许可证',changelog:'更新日志',lastCommit:d=>'最近提交：'+d,pullRequests:n=>n+' 个拉取请求',openIssues:n=>n+' 个未解决问题',
@@ -24,6 +27,7 @@ const messages = {
     retryPoll:'暂时无法获取进度，正在重连…',cannotCopy:'请选中命令并复制。'
   },
   en: {
+    staticBrowserHint:'Your browser downloads directly from the official Marketplace and manages the progress and save location.',cors_error:'Your browser could not reach the Marketplace. Check your connection or use the local Python mode.',
     downloadDestination:'Download to',browserDestination:'Browser device',serverDestination:'Server',browserModeHint:'Your browser manages download progress. The service streams the file without saving it on the server.',browserPreparing:'Preparing download…', 
     universalPackage:platform=>'Selected platform: '+platform+'. This version is provided as a universal package. The filename and install command use the actual package name.',
     worksWith:'Works with',resources:'Resources',projectDetails:'Project details',released:'Released on',publisher:'Publisher',identifier:'Unique identifier',loadingFacts:'Loading extension information…',support:'Support',issues:'Issues',repository:'Repository',homepage:'Homepage',license:'License',changelog:'Changelog',lastCommit:d=>'Last commit: '+d,pullRequests:n=>n+' pull requests',openIssues:n=>n+' open issues',
@@ -74,6 +78,16 @@ function diagnosticError(data,path,requestId){
   return error;
 }
 async function request(path, body) {
+  if(STATIC_MODE){
+    const parsed=new URL(path,location.origin),params=parsed.searchParams;
+    try{
+      if(parsed.pathname==='/api/search')return await window.VsixMarketplace.search(params.get('q')||'',Number(params.get('page')||1),Number(params.get('pageSize')||24));
+      if(parsed.pathname==='/api/detail')return await window.VsixMarketplace.detail(params.get('id'));
+      if(parsed.pathname==='/api/browser-download')return await window.VsixMarketplace.resolveDownload(body);
+      throw new Error('This operation requires the local Python service.');
+    }catch(error){throw diagnosticError({code:error.code||'upstream_error',error:error.message},parsed.pathname);}
+  }
+
   let response;
   const route=new URL(path,location.origin).pathname;
   try{
@@ -90,7 +104,7 @@ async function request(path, body) {
 
 function imageFallback(image) {
   image.onerror=()=>{
-    const placeholder='/static/extension-placeholder.png';
+    const placeholder=asset('extension-placeholder.png');
     if(image.getAttribute('src')!==placeholder)image.src=placeholder;
   };
 }
@@ -107,6 +121,7 @@ function applyLanguage() {
   if(cachedCleanup)$('cache-message').textContent=t('cacheDone',cachedCleanup.removed,cachedCleanup.locks_removed,cachedCleanup.skipped);
   renderFacts();
   renderBrowser();
+  if(STATIC_MODE)$('browser-mode-hint').textContent=t('staticBrowserHint');
   if(job) renderJob(job);
 
 }
@@ -125,7 +140,7 @@ function renderCards(){
   for(const item of items){
     const card=document.createElement('button'); card.className='card'; card.type='button';
     const top=document.createElement('div');top.className='card-top';
-    const image=document.createElement('img');image.src=item.icon||'/static/extension-placeholder.png';image.alt='';image.loading='lazy';imageFallback(image);
+    const image=document.createElement('img');image.src=item.icon||asset('extension-placeholder.png');image.alt='';image.loading='lazy';imageFallback(image);
     const title=document.createElement('div');title.className='card-title';
     const name=document.createElement('h3');name.textContent=item.name;
     const publisher=document.createElement('div');publisher.className='card-publisher';publisher.textContent=item.publisher;
@@ -230,46 +245,58 @@ function decorateOverview(root){
     if(image.complete)finished();
   }
 }
+async function* streamEvents(path,signal){
+  const parsed=new URL(path,location.origin);
+  if(STATIC_MODE){
+    const id=parsed.searchParams.get('id');
+    if(parsed.pathname==='/api/readme'){
+      for await(const html of window.VsixMarketplace.overview(id,signal))yield {html};
+    }else{
+      for await(const event of window.VsixMarketplace.facts(id,signal))yield event;
+    }
+    yield {done:true};
+    return;
+  }
+  const response=await fetch(path,{signal});
+  if(!response.ok||!response.body){
+    let error={code:'upstream_error',error:'Stream unavailable (HTTP '+response.status+')'};
+    try{error=await response.json();}catch{}
+    throw diagnosticError(error,parsed.pathname,response.headers.get('X-Request-ID'));
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer='',finished=false;
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      if(done&&buffer.trim()){lines.push(buffer);buffer='';}
+      for(const line of lines){
+        if(!line.trim())continue;
+        const event=JSON.parse(line);
+        if(event.error)throw diagnosticError(event,parsed.pathname);
+        if(event.done)finished=true;
+        yield event;
+      }
+      if(done)break;
+    }
+    if(!finished)throw diagnosticError({code:'networkError',error:'Stream ended before completion.'},parsed.pathname);
+  }finally{await reader.cancel().catch(()=>{});}
+}
 async function streamOverview(result,serial){
   overviewController=new AbortController();
   const controller=overviewController;
   try{
-    const response=await fetch('/api/readme?'+new URLSearchParams({id:result.id,stream:'1'}),{signal:controller.signal});
-    if(!response.ok||!response.body)throw diagnosticError({code:'networkError',error:'Stream unavailable (HTTP '+response.status+')'},'/api/readme',response.headers.get('X-Request-ID'));
-    const reader=response.body.getReader();
-    const decoder=new TextDecoder();
-    let buffer='',finished=false;
-    function consume(line){
-      if(!line.trim())return;
-      const event=JSON.parse(line);
-      if(event.error)throw diagnosticError(event,'/api/readme');
+    for await(const event of streamEvents('/api/readme?'+new URLSearchParams({id:result.id,stream:'1'}),controller.signal)){
+      if(serial!==detailSerial)return;
       if(event.html){
-        const template=document.createElement('template');
-        template.innerHTML=event.html;
+        const template=document.createElement('template');template.innerHTML=event.html;
         decorateOverview(template.content);
-        const section=document.createElement('section');
-        section.className='readme-section';
-        section.append(template.content);
-        $('readme').append(section);
-        result.readme+=event.html;
+        const section=document.createElement('section');section.className='readme-section';section.append(template.content);
+        $('readme').append(section);result.readme+=event.html;
+        await new Promise(resolve=>requestAnimationFrame(resolve));
       }
-      if(event.done)finished=true;
     }
-    while(true){
-      const {value,done}=await reader.read();
-      if(serial!==detailSerial){await reader.cancel();return;}
-      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
-      const lines=buffer.split('\n');buffer=lines.pop();
-      for(let index=0;index<lines.length;index++){
-        if(serial!==detailSerial){await reader.cancel();return;}
-        consume(lines[index]);
-        if(lines[index].includes('html'))await new Promise(resolve=>requestAnimationFrame(resolve));
-      }
-      // Yield a frame after each received batch so content is visible while streaming.
-      if(lines.length)await new Promise(resolve=>requestAnimationFrame(resolve));
-      if(done){if(buffer.trim())consume(buffer);break;}
-    }
-    if(!finished)throw diagnosticError({code:'networkError',error:'Stream ended before completion.'},'/api/readme');
   }catch(error){
     if(serial!==detailSerial||error.name==='AbortError')return;
     window.VsixDiagnostics?.report({kind:'overview',message:error.message,path:'/api/readme',requestId:error.requestId},{send:!error.requestId});
@@ -289,7 +316,7 @@ function renderDetailFields(result){
   $('detail-id').textContent=result.id;
   $('detail-publisher').href='https://marketplace.visualstudio.com/publishers/'+encodeURIComponent(result.publisherId||result.id.split('.')[0]);
   $('detail-description').textContent=result.description||'';
-  $('detail-icon').src=result.icon||'/static/extension-placeholder.png';
+  $('detail-icon').src=result.icon||asset('extension-placeholder.png');
   $('listing').href=result.listing||'https://marketplace.visualstudio.com/items?itemName='+encodeURIComponent(result.id);
   renderStats();renderVersions();
 }
@@ -345,30 +372,11 @@ async function streamFacts(id,serial){
   factsController=new AbortController();
   const controller=factsController;
   try{
-    const response=await fetch('/api/facts?'+new URLSearchParams({id,stream:'1'}),{signal:controller.signal});
-    if(!response.ok||!response.body)throw diagnosticError({code:'upstream_error',error:'Stream unavailable (HTTP '+response.status+')'},'/api/facts',response.headers.get('X-Request-ID'));
-    const reader=response.body.getReader(),decoder=new TextDecoder();
-    let buffer='',finished=false;
-    function consume(line){
-      if(!line.trim())return;
-      const event=JSON.parse(line);
-      if(event.error)throw diagnosticError(event,'/api/facts');
+    for await(const event of streamEvents('/api/facts?'+new URLSearchParams({id,stream:'1'}),controller.signal)){
+      if(serial!==detailSerial)return;
       if(event.section){factsData[event.section]=event.data;renderFacts();}
-      if(event.done)finished=true;
+      await new Promise(resolve=>requestAnimationFrame(resolve));
     }
-    while(true){
-      const {value,done}=await reader.read();
-      if(serial!==detailSerial){await reader.cancel();return;}
-      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
-      const lines=buffer.split('\n');buffer=lines.pop();
-      for(const line of lines){
-        if(serial!==detailSerial){await reader.cancel();return;}
-        consume(line);
-        await new Promise(resolve=>requestAnimationFrame(resolve));
-      }
-      if(done){if(buffer.trim())consume(buffer);break;}
-    }
-    if(!finished)throw diagnosticError({code:'networkError',error:'Stream ended before completion.'},'/api/facts');
   }catch(error){
     if(serial!==detailSerial||error.name==='AbortError')return;
     window.VsixDiagnostics?.report({kind:'facts',message:error.message,path:'/api/facts',requestId:error.requestId},{send:!error.requestId});
@@ -458,7 +466,7 @@ function renderBrowser(){
   $('download-button').textContent=t(browserResolving?'browserPreparing':'download');
 }
 function updateDestination(){
-  const browser=$('download-mode').value==='browser';
+  const browser=STATIC_MODE||$('download-mode').value==='browser';
   $('server-options').hidden=browser;
   $('server-cache').hidden=browser;
   $('browser-mode-hint').hidden=!browser;
@@ -485,7 +493,7 @@ async function downloadToBrowser(){
 }
 $('download-form').addEventListener('submit',async event=>{
   event.preventDefault();if(!detail)return;
-  if($('download-mode').value==='browser'){await downloadToBrowser();return;}
+  if(STATIC_MODE||$('download-mode').value==='browser'){await downloadToBrowser();return;}
   if(job&&['queued','running'].includes(job.status))return;
   $('download-button').disabled=true;$('job-panel').hidden=false;$('save-file').hidden=true;$('install-section').hidden=true;setText('job-status','queued');
   clearTimeout(timer);job=null;
@@ -512,6 +520,13 @@ $('copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText($('install').value);setText('copy','copied');setTimeout(()=>setText('copy','copy'),1500);}
   catch{$('install').select();$('copy').textContent=t('cannotCopy');}
 });
+if(STATIC_MODE){
+  $('download-mode').value='browser';
+  $('download-mode').querySelector('[value=server]').remove();
+  $('download-mode').hidden=true;
+  document.querySelector('label[for="download-mode"]').hidden=true;
+}
+updateDestination();
 document.documentElement.dataset.appReady='true';
 applyLanguage();route();
 $('query').value='';search();
