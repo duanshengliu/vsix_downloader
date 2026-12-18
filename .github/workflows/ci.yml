@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: Discover test groups
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.discover.outputs.modules }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Discover Python test files
+        id: discover
+        run: |
+          modules=$(python3 tests/ci_runner.py --list-modules)
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Python / ${{ matrix.module }}
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.modules) }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install .
+
+      - name: Run tests
+        run: python tests/ci_runner.py --pattern "${{ matrix.module }}.py"
+
+  javascript:
+    name: JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check static/app.js
+          node --check static/health.js
+          node --check static/marketplace-browser.js
