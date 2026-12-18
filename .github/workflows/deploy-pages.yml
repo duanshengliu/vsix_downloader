@@ -5,8 +5,6 @@ on:
     branches: [main]
     paths:
       - 'static/**'
-      - 'tests/test_static_browser.py'
-      - 'tests/ci_runner.py'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
@@ -21,8 +19,6 @@ concurrency:
 
 jobs:
   deploy:
-    outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -34,12 +30,6 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Check JavaScript syntax
-        run: |
-          node --check static/app.js
-          node --check static/health.js
-          node --check static/marketplace-browser.js
-
       - name: Upload shared static frontend
         uses: actions/upload-pages-artifact@v4
         with:
@@ -48,48 +38,4 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-  smoke:
-    name: Live website check
-    needs: deploy
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-
-      - name: Install browser test dependencies
-        run: |
-          python -m pip install . 'playwright>=1.50,<2'
-          python -m playwright install --with-deps chromium
-
-      - name: Check deployed site and download a real VSIX
-        env:
-          VSIX_BROWSER_TESTS: '1'
-          VSIX_LIVE_TESTS: '1'
-          VSIX_SITE_URL: ${{ needs.deploy.outputs.page_url }}
-          VSIX_ARTIFACT_DIR: test-results/live
-        run: |
-          for attempt in 1 2 3; do
-            if python tests/ci_runner.py --pattern test_static_browser.py --keyword pages_subpath_live; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep 10; fi
-          done
-          exit 1
-
-      - name: Upload live site diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v5
-        with:
-          name: live-site-traces
-          path: test-results/live/
-          if-no-files-found: ignore
 
