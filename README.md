@@ -1,8 +1,13 @@
 <p align="center"><img src="static/icon-lightning.png" width="96" alt="VSIX Downloader logo"></p>
 
-<h1 align="center">VSIX Downloader</h1>
+<h1 align="center"><a href="https://duanshengliu.github.io/vsix_downloader/">VSIX Downloader</a></h1>
 
-<p align="center"><a href="https://duanshengliu.github.io/vsix_downloader/"><strong>在线使用 →</strong></a></p>
+<p align="center">
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA44F" alt="MIT License"></a>
+  <a href="https://github.com/duanshengliu/vsix_downloader/actions/workflows/ci.yml"><img src="https://github.com/duanshengliu/vsix_downloader/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="CI status"></a>
+  <a href="https://duanshengliu.github.io/vsix_downloader/"><img src="https://img.shields.io/badge/Web-Open%20online-2874C6" alt="在线使用"></a>
+</p>
 
 **简体中文** | [English](README_EN.md)
 
@@ -10,36 +15,25 @@
 
 A local web interface and command-line tool for finding and downloading VS Code extensions.
 
-## 为什么做这个项目
+## 💡 为什么做这个项目
 
-在不同机器之间安装扩展、准备离线安装包，或使用历史版本时，需要明确选择发布者、版本和目标平台。本项目将搜索、图文介绍、平台选择和下载放在一个界面，同时提供 CLI。
+想从 [Visual Studio Marketplace](https://marketplace.visualstudio.com/vscode) 下载 VSIX，却找不到直接下载的入口？😅
 
-## 功能
+某天，在 VS Code 插件市场点击下载 VSIX，看不到下载进度，等了半天，最后居然下载失败了（偶现）。😭
 
-- 关键词搜索、分页、完整扩展 ID 和 Marketplace 链接查询。
-- 图文介绍、评分、版本、兼容平台、资源链接及可获取的 GitHub 项目信息。
-- 中英文界面，介绍与右侧信息分别流式加载。
-- 默认最新稳定版、Linux x64，可指定版本、平台及预发布版本。
-- 默认保存到浏览器设备，服务端流式转发且不保存安装包。
-- 可选服务器保存及 CLI 下载，支持续传、缓存、包身份与 ZIP 完整性校验。
-- 请求编号、耗时、错误堆栈及浏览器故障回传日志。
+于是做了这个小工具，让搜索扩展、选择版本和下载 VSIX 更方便一些。😄
 
-## GitHub Pages 在线版
+## 🚀 快速开始
 
-同一份 `static/` 前端支持 GitHub Pages。在线模式由浏览器直接访问 Marketplace，保留搜索、图文介绍、版本和平台选择、中英切换及官方下载。
+### 🌐 在线使用（推荐）
 
-1. 将项目目录中的文件提交到 GitHub 仓库根目录，确保根目录下包含 `static/` 和 `.github/workflows/deploy-pages.yml`。
-2. 在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
-3. 推送 `main` 分支，或在 Actions 中手动运行 **Deploy GitHub Pages**。
-4. 部署完成后访问 `https://duanshengliu.github.io/vsix_downloader/`。Fork 后使用自己的 GitHub 用户名和仓库名。
+> **💡 提示**
+>
+> 点击 [**在线使用 →**](https://duanshengliu.github.io/vsix_downloader/)，无需安装，即可搜索和下载扩展。
 
-工作流直接发布 `static/`，无需创建 `docs/` 或安装 Python 后端。网页资源使用相对路径，支持仓库子路径。部署配置参考 [GitHub Pages 官方文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
+[![在线使用演示：打开网站、搜索扩展并下载 VSIX](docs/images/online-demo.gif)](https://duanshengliu.github.io/vsix_downloader/#/)
 
-在线版直接下载官方文件，文件名由官方响应决定，可能不包含平台后缀。在线版不提供服务器保存、服务器缓存和完整包校验。浏览器跨域策略、网络环境及上游接口变化可能影响请求，失败时可以使用下方的本地 Python 模式。在线版诊断记录在浏览器控制台，本地模式继续支持服务端日志。
-
-Markdown 渲染与 HTML 清洗库随前端打包，其许可证位于 `static/vendor/`。运行模式由页面标记自动选择，Python 服务会将标记设置为本地模式。
-
-## 安装与启动
+### 💻 本地安装
 
 需要 Python 3.10 或更高版本，以及访问 Marketplace 和扩展资源的网络连接。在包含本 README 和 `pyproject.toml` 的项目目录执行安装。
 
@@ -62,7 +56,17 @@ vsix-downloader web --port 8766 --no-browser -o ./packages
 
 程序仅监听本机回环地址。远程使用可通过 SSH 转发对应端口。网页使用随包提供的静态资源，无需 Node.js 构建；Python 依赖由安装命令自动处理。
 
-## 网页使用
+## ✨ 功能
+
+- 关键词搜索、分页、完整扩展 ID 和 Marketplace 链接查询。
+- 图文介绍、评分、版本、兼容平台、资源链接及可获取的 GitHub 项目信息。
+- 中英文界面，介绍与右侧信息分别流式加载。
+- 默认最新稳定版、Linux x64，可指定版本、平台及预发布版本。
+- 默认保存到浏览器设备，服务端流式转发且不保存安装包。
+- 可选服务器保存及 CLI 下载，支持续传、缓存、包身份与 ZIP 完整性校验。
+- 请求编号、耗时、错误堆栈及浏览器故障回传日志。
+
+## 🖥️ 网页使用
 
 1. 输入关键词、完整扩展 ID，例如 `ms-python.python`，或 Marketplace 扩展链接。
 2. 点击结果并核对发布者，查看介绍和版本。
@@ -80,7 +84,7 @@ vsix-downloader web --port 8766 --no-browser -o ./packages
 
 包内扩展 ID、版本、平台和 ZIP 完整性校验通过后才写入目标文件。已有有效包会复用，“重新下载”会重新获取并在校验通过后替换。可将服务器已保存的包再次发送给浏览器。
 
-## 命令行
+## ⌨️ 命令行
 
 CLI 将文件保存到运行命令的机器，默认输出到当前目录。
 
@@ -136,7 +140,7 @@ vsix-downloader download "https://marketplace.visualstudio.com/items?itemName=ms
 
 实际可用平台取决于发布者。匹配到通用包时，文件名保留实际平台 `universal`，即使用户选择了 Linux x64。
 
-## 缓存、续传与安装
+## 💾 缓存、续传与安装
 
 服务器保存和 CLI 下载的断点文件位于目标文件旁的 `.vsix-cache/`。中断后使用相同版本、平台和输出目录重跑，可尝试续传；服务器忽略 Range 时从头下载。
 
@@ -152,7 +156,7 @@ vsix-downloader --clean-cache -o ./packages
 code --install-extension ./packages/python.vsix
 ```
 
-## 网络与排查
+## 🔧 网络与排查
 
 Python 网络请求遵循环境代理配置。macOS 或 Linux shell 示例为当前进程设置代理。
 
@@ -166,7 +170,7 @@ HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 vsix-download
 
 修改 Python 代码后重启服务。修改静态网页资源后刷新页面。设置 `NO_COLOR=1` 可关闭 CLI 下载输出颜色。
 
-## 开发与测试
+## 🧪 开发与测试
 
 安装后在项目目录运行测试。
 
@@ -182,7 +186,7 @@ python -m playwright install chromium
 VSIX_BROWSER_TESTS=1 VSIX_LIVE_TESTS=1 python tests/ci_runner.py --pattern test_static_browser.py
 ```
 
-## 许可证与第三方内容
+## 📄 许可证与第三方内容
 
 本项目原创代码采用 [MIT License](LICENSE)，标准文本见 [Open Source Initiative](https://opensource.org/license/mit)。
 
