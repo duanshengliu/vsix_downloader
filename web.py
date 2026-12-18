@@ -454,19 +454,25 @@ class Handler(BaseHTTPRequestHandler):
         output = Path(field("output")).expanduser() if field("output") else self.server.output
         if path == "/api/cache/clean":
             return self.send_json(clean_cache(output))
-        if path in ("/api/download", "/api/browser-download"):
+        if path in ("/api/download", "/api/browser-download", "/api/download-link"):
             extension = validate_id(field("id"))
             version = field("version")
             platform = field("platform", "linux-x64")
             if platform not in PLATFORMS or (version and not VERSION.fullmatch(version)):
                 raise ValueError("平台或版本号无效。")
             preview = field("preview", False)
-            if path == "/api/browser-download":
+            if path in ("/api/browser-download", "/api/download-link"):
                 try:
                     resolved, actual, asset = select_version(extension, version, platform, preview)
                 except NoPackage as error:
                     return self.send_json({"error": str(error), "code": "no_package"}, 404)
                 filename = f"{extension}-{resolved}-{actual}.vsix"
+                if path == "/api/download-link":
+                    # A command copied to another machine must use a public URL,
+                    # not a loopback relay ticket or a possibly wrapped CDN asset.
+                    source = package_url(extension, resolved, actual, None)
+                    return self.send_json(dict(url=source, filename=filename,
+                                               version=resolved, platform=actual, requestedPlatform=platform))
                 source = package_url(extension, resolved, actual, asset)
                 token = self.server.add_browser_file(source, filename)
                 return self.send_json(dict(url=f"/api/browser-files/{token}", filename=filename,

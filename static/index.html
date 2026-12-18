@@ -59,6 +59,17 @@
 </div>
 <button id="download-button" class="primary full" type="submit" data-i18n="download">下载 VSIX</button>
 </form>
+<section class="download-command" aria-label="Linux download command">
+<div class="download-action-separator">or</div>
+<button id="get-download-command" class="secondary full" type="button" data-i18n="getDownloadCommand">获取下载命令</button>
+<div id="download-command-panel" hidden>
+<div class="command-heading"><label for="command-tool" data-i18n="downloadCommandTitle">Linux 下载命令</label><select id="command-tool" aria-label="Download tool"><option value="curl">curl</option><option value="wget">wget</option></select></div>
+<textarea id="download-command" readonly rows="3" spellcheck="false" aria-label="Linux download command"></textarea>
+<div class="command-actions"><button id="copy-download-command" class="secondary" type="button" data-i18n="copy">复制</button></div>
+<small data-i18n="downloadCommandHint">在远程 Linux 终端运行，使用当前选择的版本和平台。</small>
+</div>
+<p id="download-command-message" class="command-message" role="status" aria-live="polite" hidden></p>
+</section>
 <p id="browser-status" class="notice error" hidden role="alert"></p>
 <div id="job-panel" class="job-panel" hidden aria-live="polite">
 <p id="job-status"></p><div class="progress-track"><div id="progress-bar"></div></div><div class="progress-info"><span id="progress-size"></span><span id="progress-speed"></span></div>

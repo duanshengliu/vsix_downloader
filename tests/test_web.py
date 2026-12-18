@@ -15,6 +15,31 @@ from vsix_downloader import web
 
 
 class WebTests(unittest.TestCase):
+    def test_download_link_uses_public_url_without_creating_relay_or_job(self):
+        for actual in ("linux-x64", "universal"):
+            with self.subTest(platform=actual), patch.object(web, "select_version", return_value=(
+                "1.2.3", actual, "https://cdn.example.test/package"
+            )) as select, patch.object(self.server, "add_browser_file") as relay:
+                status, data = self.request("/api/download-link", "POST", {
+                    "id": "sample.extension", "platform": "linux-x64", "version": "1.2.3", "preview": True
+                })
+                self.assertEqual(status, 200)
+                self.assertEqual(data["filename"], f"sample.extension-1.2.3-{actual}.vsix")
+                self.assertEqual(data["platform"], actual)
+                self.assertEqual(data["requestedPlatform"], "linux-x64")
+                self.assertTrue(data["url"].startswith("https://marketplace.visualstudio.com/"))
+                self.assertNotIn("cdn.example", data["url"])
+                self.assertNotIn("127.0.0.1", data["url"])
+                self.assertEqual("targetPlatform=" in data["url"], actual != "universal")
+                select.assert_called_once_with("sample.extension", "1.2.3", "linux-x64", True)
+                relay.assert_not_called()
+
+    def test_download_link_reports_missing_package(self):
+        with patch.object(web, "select_version", side_effect=web.NoPackage("No matching package")):
+            status, data = self.request("/api/download-link", "POST", {"id": "sample.extension"})
+        self.assertEqual(status, 404)
+        self.assertEqual(data["code"], "no_package")
+
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()

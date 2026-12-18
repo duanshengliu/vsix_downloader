@@ -5,6 +5,7 @@ const asset=name=>new URL('./'+name,document.baseURI).href;
 const messages = {
   zh: {
     headline:'在这里找到你的扩展',
+    getDownloadCommand:'获取下载命令',downloadCommandTitle:'Linux 下载命令',downloadCommandHint:'在远程 Linux 终端运行，使用当前选择的版本和平台。',commandPreparing:'正在获取下载命令…',commandCopied:'✅ 下载命令已复制。',commandCopyFailed:'复制失败，请选中命令手动复制。',commandFailed:'❌ 无法获取下载命令：',
     staticBrowserHint:'浏览器直接从官方商店下载，进度和保存位置由浏览器管理。',cors_error:'浏览器无法访问 Marketplace，请检查网络，或使用本地 Python 模式。',
     downloadDestination:'下载到',browserDestination:'浏览器设备',serverDestination:'服务器',browserModeHint:'浏览器管理下载进度，文件通过服务流式传输，服务器不保存文件。',browserPreparing:'正在获取下载地址…', 
     universalPackage:platform=>'所选平台：'+platform+'。发布者为此版本提供通用包（Universal），文件名和安装命令使用实际包名。',
@@ -29,6 +30,7 @@ const messages = {
   },
   en: {
     headline:'Find your extension here.',
+    getDownloadCommand:'Get download command',downloadCommandTitle:'Linux download command',downloadCommandHint:'Run in a remote Linux terminal using the selected version and platform.',commandPreparing:'Preparing download command…',commandCopied:'✅ Download command copied.',commandCopyFailed:'Copy failed. Select and copy the command manually.',commandFailed:'❌ Could not get download command: ',
     staticBrowserHint:'Your browser downloads directly from the official Marketplace and manages the progress and save location.',cors_error:'Your browser could not reach the Marketplace. Check your connection or use the local Python mode.',
     downloadDestination:'Download to',browserDestination:'Browser device',serverDestination:'Server',browserModeHint:'Your browser manages download progress. The service streams the file without saving it on the server.',browserPreparing:'Preparing download…', 
     universalPackage:platform=>'Selected platform: '+platform+'. This version is provided as a universal package. The filename and install command use the actual package name.',
@@ -58,6 +60,7 @@ try { language = localStorage.getItem('vsix-language'); } catch {}
 if (!['zh','en'].includes(language)) language = navigator.language.startsWith('zh') ? 'zh' : 'en';
 let items=[], total=0, page=0, query='', detail=null, searchSerial=0, detailSerial=0, job=null, timer=null, previousSample=null;
 let browserResolving=false, browserError=null;
+let commandResult=null, commandBusy=false, commandSerial=0, commandMessage='', commandError='';
 let pendingSearch=false, cachedCleanup=null, overviewController=null, factsController=null, factsData={};
 const t = (key,...args) => typeof messages[language][key] === 'function' ? messages[language][key](...args) : messages[language][key] || key;
 const number = value => new Intl.NumberFormat(language === 'zh' ? 'zh-CN' : 'en-US').format(value);
@@ -85,7 +88,7 @@ async function request(path, body) {
     try{
       if(parsed.pathname==='/api/search')return await window.VsixMarketplace.search(params.get('q')||'',Number(params.get('page')||1),Number(params.get('pageSize')||24));
       if(parsed.pathname==='/api/detail')return await window.VsixMarketplace.detail(params.get('id'));
-      if(parsed.pathname==='/api/browser-download')return await window.VsixMarketplace.resolveDownload(body);
+      if(['/api/browser-download','/api/download-link'].includes(parsed.pathname))return await window.VsixMarketplace.resolveDownload(body);
       throw new Error('This operation requires the local Python service.');
     }catch(error){throw diagnosticError({code:error.code||'upstream_error',error:error.message},parsed.pathname);}
   }
@@ -123,6 +126,7 @@ function applyLanguage() {
   if(cachedCleanup)$('cache-message').textContent=t('cacheDone',cachedCleanup.removed,cachedCleanup.locks_removed,cachedCleanup.skipped);
   renderFacts();
   renderBrowser();
+  renderDownloadCommand();
   if(STATIC_MODE)$('browser-mode-hint').textContent=t('staticBrowserHint');
   if(job) renderJob(job);
 
@@ -222,8 +226,9 @@ function renderVersions(){
   }
   if(unique.has(selected))$('version').value=selected;
 }
-$('platform').addEventListener('change',()=>detail&&renderVersions());
-$('preview').addEventListener('change',()=>detail&&renderVersions());
+$('platform').addEventListener('change',()=>{resetDownloadCommand();if(detail)renderVersions();});
+$('preview').addEventListener('change',()=>{resetDownloadCommand();if(detail)renderVersions();});
+$('version').addEventListener('change',resetDownloadCommand);
 function decorateOverview(root){
   for(const link of root.querySelectorAll('a')){
     if((link.getAttribute('href')||'').startsWith('#')){
@@ -388,6 +393,7 @@ async function streamFacts(id,serial){
 async function route(){
   const match=location.hash.match(/^#\/extension\/(.+)$/);
   const serial=++detailSerial;
+  resetDownloadCommand();
   if(overviewController){overviewController.abort();overviewController=null;}
   if(factsController){factsController.abort();factsController=null;}
   $('browse').hidden=Boolean(match);$('detail').hidden=!match;
@@ -477,6 +483,57 @@ function updateDestination(){
   renderBrowser();
 }
 $('download-mode').addEventListener('change',updateDestination);
+function shellQuote(value){return "'"+String(value).replace(/'/g,"'\\''")+"'";}
+function resetDownloadCommand(){
+  commandSerial++;commandResult=null;commandBusy=false;commandMessage='';commandError='';
+  renderDownloadCommand();
+}
+function renderDownloadCommand(){
+  $('get-download-command').disabled=commandBusy;
+  $('get-download-command').textContent=t(commandBusy?'commandPreparing':'getDownloadCommand');
+  $('download-command-panel').hidden=!commandResult;
+  if(commandResult){
+    const filename=shellQuote(commandResult.filename),url=shellQuote(commandResult.url);
+    $('download-command').value=$('command-tool').value==='wget'
+      ?'wget --compression=auto --output-document '+filename+' '+url
+      :'curl --fail --location --compressed --retry 3 --output '+filename+' '+url;
+  }else $('download-command').value='';
+  $('download-command-message').hidden=!commandMessage&&!commandError;
+  $('download-command-message').textContent=commandError?t('commandFailed')+commandError:commandMessage?t(commandMessage):'';
+  $('download-command-message').classList.toggle('error',Boolean(commandError)||commandMessage==='commandCopyFailed');
+  $('copy-download-command').textContent=t(commandMessage==='commandCopied'?'copied':'copy');
+}
+async function copyDownloadCommand(){
+  const serial=commandSerial,value=$('download-command').value;
+  if(!value)return;
+  try{
+    await navigator.clipboard.writeText(value);
+    if(serial!==commandSerial||value!==$('download-command').value)return;
+    commandMessage='commandCopied';
+  }catch{
+    if(serial!==commandSerial||value!==$('download-command').value)return;
+    commandMessage='commandCopyFailed';
+    $('download-command').focus();$('download-command').select();
+  }
+  renderDownloadCommand();
+}
+$('get-download-command').addEventListener('click',async()=>{
+  if(!detail||commandBusy)return;
+  const serial=++commandSerial;
+  commandResult=null;commandBusy=true;commandMessage='';commandError='';renderDownloadCommand();
+  try{
+    const result=await request('/api/download-link',{id:detail.id,version:$('version').value,platform:$('platform').value,preview:$('preview').checked});
+    if(serial!==commandSerial)return;
+    const url=new URL(result.url);
+    if(url.protocol!=='https:'||url.hostname!=='marketplace.visualstudio.com'||url.username||url.password)
+      throw new Error('Invalid official download URL');
+    commandResult=result;renderDownloadCommand();
+    await copyDownloadCommand();
+  }catch(error){if(serial===commandSerial)commandError=error.message;}
+  finally{if(serial===commandSerial){commandBusy=false;renderDownloadCommand();}}
+});
+$('copy-download-command').addEventListener('click',copyDownloadCommand);
+$('command-tool').addEventListener('change',()=>{commandMessage='';renderDownloadCommand();});
 async function downloadToBrowser(){
   const serial=detailSerial;
   browserResolving=true;browserError=null;
