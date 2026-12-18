@@ -34,8 +34,9 @@ h2 { font-size: 19px; font-weight: 650; }
 .brand-wordmark { display: inline-block; font-weight: 400; line-height: 1; transform: translateY(2px); }
 .brand-wordmark strong { font-weight: 750; }
 .brand-light { font-weight: 400; color: inherit; }
+.hero h1 { color: #176fae; width: fit-content; max-width: 100%; margin: 15px 0 24px; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  .brand-wordmark {
+  .brand-wordmark, .hero h1 {
     background-image: linear-gradient(100deg, #e84b2a 0%, #1a8fd6 22%, #649e12 44%, #c68b00 66%, #e84b2a 88%, #1a8fd6 100%);
     background-size: 300% 100%;
     background-clip: text;
@@ -49,7 +50,7 @@ h2 { font-size: 19px; font-weight: 650; }
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
 }
-@media(prefers-reduced-motion:reduce) { .brand-wordmark { animation: none; } }
+@media(prefers-reduced-motion:reduce) { .brand-wordmark, .hero h1 { animation: none; } }
 .header-actions { display: flex; gap: 24px; align-items: center; }
 .header-actions a { font-size: 13px; color: var(--muted); }
 .language { background: #fff; border: 1px solid var(--border); padding: 7px 13px; border-radius: 6px; color: var(--ink); }
