@@ -10,32 +10,73 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: github-pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
+    name: Package static frontend
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      artifact_name: ${{ steps.package.outputs.artifact_name }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
+      - name: Name artifact for this upload attempt
+        id: package
+        run: echo "artifact_name=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload shared static frontend
+        id: upload
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: ./static
+          retention-days: 1
+
+  deploy:
+    name: Publish GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload shared static frontend
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: ./static
+      - name: Wait for uploaded artifact to appear
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: |
+          for attempt in {1..10}; do
+            if visible=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.id == (env.ARTIFACT_ID | tonumber) and .name == env.ARTIFACT_NAME and .expired == false) | .id'); then
+              if [ "$visible" = "$ARTIFACT_ID" ]; then
+                echo "Artifact $ARTIFACT_NAME is ready."
+                exit 0
+              fi
+            fi
+            echo "Waiting for artifact metadata ($attempt/10)..."
+            if [ "$attempt" -lt 10 ]; then sleep 3; fi
+          done
+          echo "::error::Uploaded Pages artifact is not visible yet. Start a new workflow run if this persists."
+          exit 1
 
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
 
