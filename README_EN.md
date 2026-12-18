@@ -1,8 +1,13 @@
 <p align="center"><img src="static/icon-lightning.png" width="96" alt="VSIX Downloader logo"></p>
 
-<h1 align="center">VSIX Downloader</h1>
+<h1 align="center"><a href="https://duanshengliu.github.io/vsix_downloader/">VSIX Downloader</a></h1>
 
-<p align="center"><a href="https://duanshengliu.github.io/vsix_downloader/"><strong>Use online →</strong></a></p>
+<p align="center">
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA44F" alt="MIT License"></a>
+  <a href="https://github.com/duanshengliu/vsix_downloader/actions/workflows/ci.yml"><img src="https://github.com/duanshengliu/vsix_downloader/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="CI status"></a>
+  <a href="https://duanshengliu.github.io/vsix_downloader/"><img src="https://img.shields.io/badge/Web-Open%20online-2874C6" alt="Use online"></a>
+</p>
 
 [简体中文](README.md) | **English**
 
@@ -10,36 +15,25 @@ A local web interface and command-line tool for finding and downloading VS Code 
 
 Browse Visual Studio Marketplace, read extension descriptions, and download VSIX packages for a specific version and platform.
 
-## Why this project
+## 💡 Why this project
 
-Installing extensions across machines, preparing offline packages, and using historical versions all require choosing the right publisher, version, and target platform. This project brings search, illustrated descriptions, platform selection, and downloads into one interface, with a CLI for terminal workflows.
+I wanted to download a VSIX from [Visual Studio Marketplace](https://marketplace.visualstudio.com/vscode), but where was the direct download option? 😅
 
-## Features
+Then one day, I tried downloading a VSIX from the extension marketplace in VS Code. No progress indicator, a long wait, and an occasional failure right at the end. 😭
 
-- Keyword search, pagination, exact extension IDs, and Marketplace links.
-- Extension descriptions and images, ratings, versions, supported platforms, resource links, and available GitHub project information.
-- Chinese and English interfaces, with independently streamed descriptions and sidebar information.
-- Latest stable release and Linux x64 by default, with explicit version, platform, and pre-release selection.
-- Browser downloads by default, streamed through the service without saving packages on the server.
-- Optional server-side and CLI downloads with resuming, caching, package identity checks, and ZIP integrity verification.
-- Diagnostic logs with request IDs, durations, exception traces, and browser error reports.
+So I built this small tool to make finding extensions, choosing versions, and downloading VSIX packages easier. 😄
 
-## GitHub Pages
+## 🚀 Quick start
 
-The same `static/` frontend also runs on GitHub Pages. The browser connects directly to the Marketplace for search, illustrated descriptions, version and platform selection, language switching, and official downloads.
+### 🌐 Use online (recommended)
 
-1. Commit the project directory contents to the repository root, including `static/` and `.github/workflows/deploy-pages.yml`.
-2. Under **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
-3. Push to `main`, or manually run **Deploy GitHub Pages** from Actions.
-4. After deployment, visit `https://duanshengliu.github.io/vsix_downloader/`. For a fork, substitute your GitHub username and repository name.
+> **💡 Tip**
+>
+> Open [**Use online →**](https://duanshengliu.github.io/vsix_downloader/) to search for and download extensions without installation.
 
-The workflow publishes `static/` directly. It requires no `docs/` directory or Python backend. Relative asset paths support repository subpaths. See the [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+[![Online demo: open the website, search for an extension, and download its VSIX](docs/images/online-demo.gif)](https://duanshengliu.github.io/vsix_downloader/#/)
 
-The online version downloads official files directly. Filenames are supplied by the official download response and may omit the platform suffix. Server-side saving, server caches, and full package verification are available in the local Python mode. Browser cross-origin policies, network conditions, and upstream API changes can affect online requests. Use local mode if needed. Online diagnostics go to the browser console; local mode also provides server logs.
-
-Markdown rendering and HTML sanitization libraries are bundled with the frontend. Their licenses are included under `static/vendor/`. The page selects its runtime automatically, and the Python service marks its pages as local mode.
-
-## Installation and startup
+### 💻 Local installation
 
 Requires Python 3.10 or later and network access to the Marketplace and extension resources. Run the following commands from the project directory containing this README and `pyproject.toml`.
 
@@ -62,7 +56,17 @@ vsix-downloader web --port 8766 --no-browser -o ./packages
 
 The server listens on the local loopback interface. For remote use, forward the port over SSH. The web interface uses bundled static assets and requires no Node.js build. Python dependencies are installed automatically.
 
-## Web interface
+## ✨ Features
+
+- Keyword search, pagination, exact extension IDs, and Marketplace links.
+- Extension descriptions and images, ratings, versions, supported platforms, resource links, and available GitHub project information.
+- Chinese and English interfaces, with independently streamed descriptions and sidebar information.
+- Latest stable release and Linux x64 by default, with explicit version, platform, and pre-release selection.
+- Browser downloads by default, streamed through the service without saving packages on the server.
+- Optional server-side and CLI downloads with resuming, caching, package identity checks, and ZIP integrity verification.
+- Diagnostic logs with request IDs, durations, exception traces, and browser error reports.
+
+## 🖥️ Web interface
 
 1. Enter a keyword, an exact extension ID such as `ms-python.python`, or a Marketplace extension URL.
 2. Select a result, verify the publisher, and review the description and versions.
@@ -80,7 +84,7 @@ Files are saved on the machine running the service. The default destination is `
 
 The extension ID, version, platform, and ZIP integrity are verified before the package is moved to its destination. Valid existing packages are reused. Selecting **Download again** fetches the package again and replaces the existing file after successful verification. A saved server-side package can also be sent to your browser.
 
-## Command line
+## ⌨️ Command line
 
 CLI downloads are saved on the machine running the command, in the current directory by default.
 
@@ -136,7 +140,7 @@ Platform options include `linux-x64`, `linux-arm64`, `alpine-x64`, `alpine-arm64
 
 Available packages depend on the publisher. When a universal package is selected, the filename retains the actual platform, `universal`, even if Linux x64 was requested.
 
-## Cache, resuming, and installation
+## 💾 Cache, resuming, and installation
 
 Server-side and CLI downloads keep partial files in `.vsix-cache/` next to the destination file. Run the command again with the same version, platform, and output directory to attempt resuming. If the upstream server ignores Range requests, the transfer starts again from the beginning.
 
@@ -152,7 +156,7 @@ In VS Code, run **Extensions: Install from VSIX…** and select the file, or use
 code --install-extension ./packages/python.vsix
 ```
 
-## Network and troubleshooting
+## 🔧 Network and troubleshooting
 
 Python network requests follow the environment proxy configuration. For example, on macOS or Linux, set a proxy for the current process.
 
@@ -166,7 +170,7 @@ Server logs include request IDs, durations, HTTP errors, and exception traces. T
 
 Restart the service after changing Python code. Refresh the page after changing static web assets. Set `NO_COLOR=1` to disable colors in CLI download output.
 
-## Development and tests
+## 🧪 Development and tests
 
 After installation, run the tests from the project directory.
 
@@ -182,7 +186,7 @@ python -m playwright install chromium
 VSIX_BROWSER_TESTS=1 VSIX_LIVE_TESTS=1 python tests/ci_runner.py --pattern test_static_browser.py
 ```
 
-## License and third-party content
+## 📄 License and third-party content
 
 Original project code is distributed under the [MIT License](LICENSE). The standard license text is available from the [Open Source Initiative](https://opensource.org/license/mit).
 
