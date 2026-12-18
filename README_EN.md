@@ -177,10 +177,8 @@ Optional browser acceptance tests include real Marketplace CORS requests. Run th
 ```bash
 python -m pip install playwright
 python -m playwright install chromium
-VSIX_BROWSER_TESTS=1 python -m unittest discover -s tests -p test_static_browser.py -v
+VSIX_BROWSER_TESTS=1 VSIX_LIVE_TESTS=1 python tests/ci_runner.py --pattern test_static_browser.py
 ```
-
-Tests and browser downloads have been verified on Linux. Windows and macOS use a cross-platform file-lock implementation but have not yet been tested on actual machines.
 
 ## License and third-party content
 

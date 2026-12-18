@@ -177,10 +177,8 @@ python -m unittest discover -s tests -v
 ```bash
 python -m pip install playwright
 python -m playwright install chromium
-VSIX_BROWSER_TESTS=1 python -m unittest discover -s tests -p test_static_browser.py -v
+VSIX_BROWSER_TESTS=1 VSIX_LIVE_TESTS=1 python tests/ci_runner.py --pattern test_static_browser.py
 ```
-
-当前已在 Linux 上验证测试与浏览器下载流程。Windows/macOS 使用跨平台文件锁实现，尚未完成实机验证。
 
 ## 许可证与第三方内容
 

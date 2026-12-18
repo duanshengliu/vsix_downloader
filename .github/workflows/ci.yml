@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: Discover test groups
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.discover.outputs.modules }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Discover Python test files
+        id: discover
+        run: |
+          modules=$(python3 tests/ci_runner.py --list-modules)
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Python / ${{ matrix.module }}
+    needs: discover
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.modules) }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install .
+
+      - name: Install browser test dependencies
+        if: matrix.module == 'test_static_browser'
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python -m playwright install --with-deps chromium
+
+      - name: Run tests
+        run: python tests/ci_runner.py --pattern "$TEST_PATTERN"
+        env:
+          TEST_PATTERN: ${{ matrix.module }}.py
+          VSIX_BROWSER_TESTS: ${{ matrix.module == 'test_static_browser' && '1' || '0' }}
+          VSIX_LIVE_TESTS: '1'
+          VSIX_ARTIFACT_DIR: test-results/browser
+
+      - name: Upload browser diagnostics
+        if: failure() && matrix.module == 'test_static_browser'
+        uses: actions/upload-artifact@v5
+        with:
+          name: pr-browser-traces
+          path: test-results/browser/
+          if-no-files-found: ignore
+
+  javascript:
+    name: JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check static/app.js
+          node --check static/health.js
+          node --check static/marketplace-browser.js
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [discover, test, javascript]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to pass
+        env:
+          DISCOVER_RESULT: ${{ needs.discover.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          JAVASCRIPT_RESULT: ${{ needs.javascript.result }}
+        run: |
+          test "$DISCOVER_RESULT" = success
+          test "$TEST_RESULT" = success
+          test "$JAVASCRIPT_RESULT" = success
