@@ -22,9 +22,11 @@ class IconTestResult(unittest.TextTestResult):
             return
         message = "".join(traceback.format_exception_only(*err[:2])).strip()
         stage = getattr(test, "ci_stage", "Test execution")
-        def escape(value):
-            return str(value).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").replace(",", "%2C").replace(":", "%3A")
-        print(f"::error title={escape(test.id())}::{escape(stage + ': ' + message)}", flush=True)
+        def escape_data(value):
+            return str(value).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+        title = escape_data(test.id()).replace(",", "%2C").replace(":", "%3A")
+        print(f"::error title={title}::{escape_data(stage + ': ' + message)}", flush=True)
 
     def addFailure(self, test, err):
         super().addFailure(test, err)

@@ -135,6 +135,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
     def test_static_page_search_details_language_and_download(self):
         """Exercise the Pages frontend without relying on external services."""
+        from playwright.sync_api import expect
+
         context = self.context()
         requests, errors, bad_assets = [], [], []
         version = {"version": "1.0.0", "targetPlatform": "linux-x64", "files": [
@@ -160,26 +162,32 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.on("request", lambda request: requests.append(request.url))
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda response: bad_assets.append(response.url) if response.url.startswith(base) and response.status >= 400 else None)
+        self.ci_stage = "Load static website, styles and search controls"
         page.goto(base)
         page.wait_for_function("document.documentElement.dataset.appReady === 'true'")
         self.assertEqual(page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--vsix-style-ready').trim()"), "1")
-        self.assertTrue(page.locator('[data-i18n="headline"]').is_visible())
+        expect(page.locator('#query'), "The homepage search input must be visible").to_be_visible()
+        expect(page.locator('#search-form button'), "The homepage search button must be enabled").to_be_enabled()
+        self.ci_stage = "Switch language and retain preference after reload"
         page.locator("#language").click()
         self.assertEqual(page.locator("html").get_attribute("lang"), "zh-CN")
         page.reload()
         self.assertEqual(page.locator("html").get_attribute("lang"), "zh-CN")
         page.locator("#language").click()
         self.assertEqual(page.locator("html").get_attribute("lang"), "en")
+        self.ci_stage = "Search extensions and load the next page"
         page.locator("#query").fill("sample")
         page.locator('#search-form button').click()
         page.wait_for_function("document.querySelector('#result-status').textContent.includes('25')")
         page.locator("#more").click()
         page.wait_for_function("document.querySelectorAll('#results > *').length === 2")
+        self.ci_stage = "Open extension details and render README"
         page.locator("#results > *").first.click()
         page.wait_for_function("document.querySelector('#readme').textContent.includes('Useful tools')")
         self.assertEqual(page.locator("#detail-name").inner_text(), "Sample Extension")
         self.assertFalse(page.locator("#server-options").is_visible())
         self.assertEqual(page.locator("#platform").input_value(), "linux-x64")
+        self.ci_stage = "Download VSIX through the browser"
         with page.expect_download() as pending:
             page.locator("#download-button").click()
         download = pending.value
@@ -187,8 +195,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
             path = Path(folder) / "sample.vsix"
             download.save_as(path)
             self.assertIsNone(download.failure())
+            self.ci_stage = "Validate downloaded ZIP and extension identity"
             self.verify_package(path, "sample", "extension")
         download.delete()
+        self.ci_stage = "Check browser errors and static asset responses"
         self.assertFalse([url for url in requests if "/api/" in url])
         self.assertEqual(bad_assets, [])
         self.assertEqual(errors, [])
