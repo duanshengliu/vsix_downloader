@@ -4,6 +4,7 @@ const STATIC_MODE=document.documentElement.dataset.runtime!=='local';
 const asset=name=>new URL('./'+name,document.baseURI).href;
 const messages = {
   zh: {
+    headline:'在这里找到你的扩展',
     staticBrowserHint:'浏览器直接从官方商店下载，进度和保存位置由浏览器管理。',cors_error:'浏览器无法访问 Marketplace，请检查网络，或使用本地 Python 模式。',
     downloadDestination:'下载到',browserDestination:'浏览器设备',serverDestination:'服务器',browserModeHint:'浏览器管理下载进度，文件通过服务流式传输，服务器不保存文件。',browserPreparing:'正在获取下载地址…', 
     universalPackage:platform=>'所选平台：'+platform+'。发布者为此版本提供通用包（Universal），文件名和安装命令使用实际包名。',
@@ -27,6 +28,7 @@ const messages = {
     retryPoll:'暂时无法获取进度，正在重连…',cannotCopy:'请选中命令并复制。'
   },
   en: {
+    headline:'Find your extension here.',
     staticBrowserHint:'Your browser downloads directly from the official Marketplace and manages the progress and save location.',cors_error:'Your browser could not reach the Marketplace. Check your connection or use the local Python mode.',
     downloadDestination:'Download to',browserDestination:'Browser device',serverDestination:'Server',browserModeHint:'Your browser manages download progress. The service streams the file without saving it on the server.',browserPreparing:'Preparing download…', 
     universalPackage:platform=>'Selected platform: '+platform+'. This version is provided as a universal package. The filename and install command use the actual package name.',
