@@ -31,7 +31,7 @@ A local web interface and command-line tool for finding and downloading VS Code 
 >
 > 点击 [**在线使用 →**](https://duanshengliu.github.io/vsix_downloader/)，无需安装，即可搜索和下载扩展。
 
-[![在线使用演示：打开网站、搜索扩展并下载 VSIX](docs/images/online-demo.gif)](https://duanshengliu.github.io/vsix_downloader/#/)
+[![在线使用演示：搜索扩展、下载 VSIX 并复制 Linux 下载命令](docs/images/online-demo.gif)](https://duanshengliu.github.io/vsix_downloader/#/)
 
 ### 💻 本地安装
 
@@ -63,6 +63,7 @@ vsix-downloader web --port 8766 --no-browser -o ./packages
 - 中英文界面，介绍与右侧信息分别流式加载。
 - 默认最新稳定版、Linux x64，可指定版本、平台及预发布版本。
 - 默认保存到浏览器设备，服务端流式转发且不保存安装包。
+- 复制当前版本和平台的 `curl` / `wget` 下载命令，在远程 Linux 机器上直接下载。
 - 可选服务器保存及 CLI 下载，支持续传、缓存、包身份与 ZIP 完整性校验。
 - 请求编号、耗时、错误堆栈及浏览器故障回传日志。
 
@@ -71,6 +72,8 @@ vsix-downloader web --port 8766 --no-browser -o ./packages
 1. 输入关键词、完整扩展 ID，例如 `ms-python.python`，或 Marketplace 扩展链接。
 2. 点击结果并核对发布者，查看介绍和版本。
 3. 选择平台、版本及下载位置，然后点击“下载 VSIX”。
+
+在远程 Linux 机器上下载时，点击下载按钮下方的“获取下载命令”，复制 `curl` 或 `wget` 命令到远程终端运行即可。
 
 ### 浏览器设备
 

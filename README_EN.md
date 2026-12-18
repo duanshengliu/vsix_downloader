@@ -31,7 +31,7 @@ So I built this small tool to make finding extensions, choosing versions, and do
 >
 > Open [**Use online →**](https://duanshengliu.github.io/vsix_downloader/) to search for and download extensions without installation.
 
-[![Online demo: open the website, search for an extension, and download its VSIX](docs/images/online-demo.gif)](https://duanshengliu.github.io/vsix_downloader/#/)
+[![Online demo: search extensions, download VSIX, and copy a Linux download command](docs/images/online-demo.gif)](https://duanshengliu.github.io/vsix_downloader/#/)
 
 ### 💻 Local installation
 
@@ -63,6 +63,7 @@ The server listens on the local loopback interface. For remote use, forward the 
 - Chinese and English interfaces, with independently streamed descriptions and sidebar information.
 - Latest stable release and Linux x64 by default, with explicit version, platform, and pre-release selection.
 - Browser downloads by default, streamed through the service without saving packages on the server.
+- Copy a `curl` or `wget` command for the selected version and platform to download directly on a remote Linux machine.
 - Optional server-side and CLI downloads with resuming, caching, package identity checks, and ZIP integrity verification.
 - Diagnostic logs with request IDs, durations, exception traces, and browser error reports.
 
@@ -71,6 +72,8 @@ The server listens on the local loopback interface. For remote use, forward the 
 1. Enter a keyword, an exact extension ID such as `ms-python.python`, or a Marketplace extension URL.
 2. Select a result, verify the publisher, and review the description and versions.
 3. Choose a platform, version, and download destination, then click **Download VSIX**.
+
+To download on a remote Linux machine, click **Get download command** below the download button, then copy the `curl` or `wget` command into the remote terminal.
 
 ### Browser device
 

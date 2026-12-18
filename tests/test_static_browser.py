@@ -227,6 +227,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
     def test_adapter_version_resolution_and_untrusted_readme(self):
         """Deterministic edge cases supplement the separate REAL CORS test."""
         context = self.context()
+        context.grant_permissions(["clipboard-read", "clipboard-write"])
         versions = [
             {"version": "2.0.0", "targetPlatform": "linux-x64", "properties": [
                 {"key": "Microsoft.VisualStudio.Code.PreRelease", "value": "true"}]},
@@ -275,6 +276,42 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertIsNone(page.evaluate("window.__xss"))
         self.assertEqual(page.locator('#readme img[src="https://fixture.test/screen.png"]').count(), 1)
         self.assertEqual(page.locator('#readme a[href="https://fixture.test/docs"]').count(), 1)
+
+        self.ci_stage = "Generate and copy a version-specific Linux download command"
+        page.locator('#get-download-command').click()
+        page.wait_for_function("document.querySelector('#download-command-message').textContent.includes('copied')")
+        command = page.locator('#download-command').input_value()
+        self.assertTrue(command.startswith('curl --fail --location --compressed'))
+        self.assertIn("'sample.extension-1.10.0-linux-x64.vsix'", command)
+        self.assertIn('https://marketplace.visualstudio.com/', command)
+        self.assertIn('targetPlatform=linux-x64', command)
+        self.assertEqual(page.evaluate('navigator.clipboard.readText()'), command)
+        page.locator('#command-tool').select_option('wget')
+        page.locator('#copy-download-command').click()
+        page.wait_for_function("document.querySelector('#download-command-message').textContent.includes('copied')")
+        self.assertTrue(page.locator('#download-command').input_value().startswith('wget --compression=auto'))
+        self.assertEqual(page.evaluate('navigator.clipboard.readText()'), page.locator('#download-command').input_value())
+
+        self.ci_stage = "Invalidate stale commands when version or platform changes"
+        page.locator('#preview').check()
+        self.assertTrue(page.locator('#download-command-panel').is_hidden())
+        page.locator('#version').select_option('2.0.0')
+        page.locator('#get-download-command').click()
+        page.wait_for_function("document.querySelector('#download-command').value.includes('2.0.0')")
+        page.locator('#platform').select_option('darwin-arm64')
+        self.assertTrue(page.locator('#download-command-panel').is_hidden())
+        page.locator('#get-download-command').click()
+        page.wait_for_function("document.querySelector('#download-command').value.includes('universal.vsix')")
+        self.assertNotIn('targetPlatform=', page.locator('#download-command').input_value())
+
+        self.ci_stage = "Retain a selectable command if clipboard access is denied"
+        page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async()=>{throw new Error('Denied')}}})")
+        page.locator('#copy-download-command').click()
+        page.wait_for_function("document.querySelector('#download-command-message').textContent.includes('Copy failed')")
+        self.assertTrue(page.locator('#download-command').input_value())
+        page.locator('#language').click()
+        self.assertEqual(page.locator('#get-download-command').inner_text(), '获取下载命令')
+        self.assertIn('复制失败', page.locator('#download-command-message').inner_text())
 
 
 if __name__ == "__main__":
