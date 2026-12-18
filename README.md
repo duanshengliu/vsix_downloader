@@ -1,6 +1,8 @@
 <p align="center"><img src="static/icon-lightning.png" width="96" alt="VSIX Downloader logo"></p>
 
-# VSIX Downloader
+<h1 align="center">VSIX Downloader</h1>
+
+<p align="center"><a href="https://duanshengliu.github.io/vsix_downloader/"><strong>在线使用 →</strong></a></p>
 
 **简体中文** | [English](README_EN.md)
 
