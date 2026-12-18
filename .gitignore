@@ -7,3 +7,4 @@ dist/
 downloads/
 .vsix-cache/
 *.vsix
+test-results/

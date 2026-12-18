@@ -30,6 +30,7 @@ jobs:
     name: Python / ${{ matrix.module }}
     needs: discover
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -47,8 +48,27 @@ jobs:
       - name: Install dependencies
         run: python -m pip install .
 
+      - name: Install browser test dependencies
+        if: matrix.module == 'test_static_browser'
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python -m playwright install --with-deps chromium
+
       - name: Run tests
-        run: python tests/ci_runner.py --pattern "${{ matrix.module }}.py"
+        run: python tests/ci_runner.py --pattern "$TEST_PATTERN"
+        env:
+          TEST_PATTERN: ${{ matrix.module }}.py
+          VSIX_BROWSER_TESTS: ${{ matrix.module == 'test_static_browser' && '1' || '0' }}
+          VSIX_LIVE_TESTS: '1'
+          VSIX_ARTIFACT_DIR: test-results/browser
+
+      - name: Upload browser diagnostics
+        if: failure() && matrix.module == 'test_static_browser'
+        uses: actions/upload-artifact@v5
+        with:
+          name: pr-browser-traces
+          path: test-results/browser/
+          if-no-files-found: ignore
 
   javascript:
     name: JavaScript syntax
@@ -62,3 +82,19 @@ jobs:
           node --check static/app.js
           node --check static/health.js
           node --check static/marketplace-browser.js
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [discover, test, javascript]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to pass
+        env:
+          DISCOVER_RESULT: ${{ needs.discover.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          JAVASCRIPT_RESULT: ${{ needs.javascript.result }}
+        run: |
+          test "$DISCOVER_RESULT" = success
+          test "$TEST_RESULT" = success
+          test "$JAVASCRIPT_RESULT" = success
