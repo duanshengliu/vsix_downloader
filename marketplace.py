@@ -71,13 +71,18 @@ def query(payload):
     return json.loads(data)
 
 
-def _results(term, page, size, flags):
+SORT_BY = {"popular": 4, "recent": 10, "featured": 12}
+
+
+def _results(term, page, size, flags, sort="popular", category=""):
     criteria = [{"filterType": 8, "value": "Microsoft.VisualStudio.Code"}]
     filters = {"criteria": criteria, "pageSize": size, "pageNumber": page}
+    if category:
+        criteria.append({"filterType": 5, "value": category})
     if term:
         criteria.append({"filterType": 7 if EXTENSION_ID.fullmatch(term) else 10, "value": term})
     else:
-        filters["sortBy"] = 4  # Install count
+        filters["sortBy"] = SORT_BY.get(sort, 4)
     return query({"filters": [filters], "flags": flags})["results"]
 
 
@@ -86,23 +91,45 @@ def _asset(entry, kind):
                  if file.get("assetType") == kind and file.get("source")), None)
 
 
+def _verified_domain(publisher):
+    if not publisher.get("isDomainVerified"):
+        return None
+    raw = (publisher.get("domain") or "").strip()
+    if not raw:
+        return None
+    parsed = urlsplit(raw if "://" in raw else f"https://{raw}")
+    return parsed.netloc.lower().removeprefix("www.") or None
+
+
+def _pricing(item):
+    flags = {flag.strip().lower() for flag in str(item.get("flags") or "").split(",") if flag.strip()}
+    if "paid" in flags:
+        return "PAID"
+    if "trial" in flags:
+        return "TRIAL"
+    return "FREE"
+
+
 def _summary(item):
     publisher = item["publisher"]
     extension = publisher["publisherName"] + "." + item["extensionName"]
     stats = {s["statisticName"]: s["value"] for s in item.get("statistics") or []}
     latest = next(iter(item.get("versions") or []), {})
+    domain = _verified_domain(publisher)
     return dict(id=extension, name=item.get("displayName") or extension,
                 publisher=publisher.get("displayName") or publisher["publisherName"],
+                publisherDomain=domain, isDomainVerified=bool(domain), pricing=_pricing(item),
                 description=item.get("shortDescription") or "", installs=stats.get("install"),
                 rating=stats.get("averagerating"), ratingCount=stats.get("ratingcount"),
                 publisherId=publisher["publisherName"], icon=_asset(latest, ICON_ASSET))
 
 
-def search(term, page=1, page_size=24):
+def search(term, page=1, page_size=24, sort="popular", category=""):
     if not 1 <= page <= 100000 or not 1 <= page_size <= 100:
         raise ValueError("页码或每页数量超出范围。")
     # Latest version only on list pages. Fetch full version histories on demand.
-    results = _results(_term(term) if term.strip() else "", page, page_size, 1 | 2 | 128 | 256 | 512)
+    results = _results(_term(term) if term.strip() else "", page, page_size, 1 | 2 | 128 | 256 | 512,
+                       sort=sort, category=category.strip())
     items = [_summary(item) for result in results for item in result.get("extensions") or []]
     total = next((int(value["count"]) for result in results
                   for meta in result.get("resultMetadata") or []

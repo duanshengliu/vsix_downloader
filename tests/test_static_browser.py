@@ -204,6 +204,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
     def test_local_mode_retains_server_destination_and_api(self):
+        from playwright.sync_api import expect
         with tempfile.TemporaryDirectory() as folder:
             server = web.Server(("127.0.0.1", 0), Path(folder))
             worker = Thread(target=server.serve_forever, daemon=True)
@@ -215,7 +216,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     requests = []
                     page.on("request", lambda request: requests.append(request.url))
                     page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="domcontentloaded")
-                    page.wait_for_function("document.querySelectorAll('#results > *').length === 1")
+                    expect(page.locator("#shelf-popular > *")).to_have_count(1)
                     self.assertEqual(page.locator("#download-mode option[value=server]").count(), 1)
                     self.assertTrue(any("/api/search" in url for url in requests))
                     self.assertEqual(page.locator("#platform").input_value(), "linux-x64")
