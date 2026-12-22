@@ -20,15 +20,37 @@
 <main>
 <section id="browse">
 <div class="hero">
-<div class="container hero-content"><span class="eyebrow" data-i18n="eyebrow">VISUAL STUDIO CODE 扩展</span>
-<h1 data-i18n="headline">在这里找到你的扩展</h1>
-<form id="search-form" class="search-form"><span class="search-symbol" aria-hidden="true">⌕</span><input id="query" type="search" required autocomplete="off" data-placeholder="searchPlaceholder" aria-label="Search extensions"><button class="primary" data-i18n="search">搜索扩展</button></form>
-<div class="suggestions"><span data-i18n="try">试试</span><button data-query="claude">Claude</button><button data-query="codex">Codex</button><button data-query="python">Python</button><button data-query="theme">Themes</button></div>
+<div class="container hero-content">
+<h1 data-i18n="headline">Extensions for Visual Studio Code</h1>
+<form id="search-form" class="search-form"><input id="query" type="search" autocomplete="off" data-placeholder="searchPlaceholder" aria-label="Search extensions"><button class="search-submit" type="submit" aria-label="Search"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8.8" cy="8.8" r="5.6"/><path d="m13 13 4.2 4.2"/></svg></button></form>
+<div class="suggestions"><span data-i18n="try">试试</span><button type="button" data-query="claude">Claude</button><button type="button" data-query="codex">Codex</button><button type="button" data-query="python">Python</button><button type="button" data-query="theme">Themes</button></div>
 </div></div>
-<div class="container results-section"><div class="result-heading"><div><h2 id="results-title" data-i18n="explore">探索扩展</h2><p id="result-status" class="muted" role="status" aria-live="polite"></p></div><span class="source-caption" data-i18n="source">来源 Microsoft Marketplace</span></div>
+<div class="container results-section">
 <div id="search-error" class="notice error" hidden role="alert"></div>
+<div id="home-shelves" class="home-shelves">
+<section class="shelf" data-shelf="featured">
+<div class="shelf-header"><h2 data-i18n="featured">Featured</h2></div>
+<div class="shelf-carousel"><button type="button" class="carousel-arrow prev" data-dir="-1" aria-label="Previous" hidden><svg viewBox="0 0 16 24" width="14" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4 4 12l7 8"/></svg></button><div id="shelf-featured" class="cards shelf-grid"></div><button type="button" class="carousel-arrow next" data-dir="1" aria-label="Next" hidden><svg viewBox="0 0 16 24" width="14" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4 12 12l-7 8"/></svg></button></div>
+</section>
+<section class="shelf" data-shelf="popular">
+<div class="shelf-header"><h2 data-i18n="mostPopular">Most Popular</h2><button type="button" class="see-more-btn" data-see-more="popular"><span data-i18n="seeMore">See more</span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.75"/><path d="M5 8h6M8.6 5.4 11.2 8l-2.6 2.6"/></svg></button></div>
+<div class="shelf-carousel"><button type="button" class="carousel-arrow prev" data-dir="-1" aria-label="Previous"><svg viewBox="0 0 16 24" width="14" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4 4 12l7 8"/></svg></button><div id="shelf-popular" class="cards shelf-grid"></div><button type="button" class="carousel-arrow next" data-dir="1" aria-label="Next"><svg viewBox="0 0 16 24" width="14" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4 12 12l-7 8"/></svg></button></div>
+</section>
+<section class="shelf" data-shelf="recent">
+<div class="shelf-header"><h2 data-i18n="recentlyAdded">Recently Added</h2><button type="button" class="see-more-btn" data-see-more="recent"><span data-i18n="seeMore">See more</span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.75"/><path d="M5 8h6M8.6 5.4 11.2 8l-2.6 2.6"/></svg></button></div>
+<div class="shelf-carousel"><button type="button" class="carousel-arrow prev" data-dir="-1" aria-label="Previous"><svg viewBox="0 0 16 24" width="14" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4 4 12l7 8"/></svg></button><div id="shelf-recent" class="cards shelf-grid"></div><button type="button" class="carousel-arrow next" data-dir="1" aria-label="Next"><svg viewBox="0 0 16 24" width="14" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4 12 12l-7 8"/></svg></button></div>
+</section>
+<section class="category-section" id="category-section-home">
+<h2 data-i18n="filterByCategory">Filter by category / collection</h2>
+<div id="category-grid" class="category-grid"></div>
+</section>
+</div>
+<div id="list-view" hidden>
+<button id="back-home" type="button" class="text-button back-home" data-i18n="backHome">← 返回首页</button>
+<div class="result-heading"><div><h2 id="results-title" data-i18n="explore">探索扩展</h2><p id="result-status" class="muted" role="status" aria-live="polite"></p></div><span class="source-caption" data-i18n="source">来源 Microsoft Marketplace</span></div>
 <div id="results" class="cards"></div>
 <div class="pagination"><button id="more" class="secondary" hidden data-i18n="loadMore">加载更多</button></div>
+</div>
 </div>
 </section>
 <section id="detail" class="container detail-page" hidden>

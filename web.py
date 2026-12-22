@@ -375,7 +375,12 @@ class Handler(BaseHTTPRequestHandler):
             return params.get(key, [default])[0]
 
         if parts.path == "/api/search":
-            return self.send_json(search(param("q"), int(param("page", "1")), int(param("pageSize", "24"))))
+            kwargs = {}
+            if param("sort"):
+                kwargs["sort"] = param("sort")
+            if param("category"):
+                kwargs["category"] = param("category")
+            return self.send_json(search(param("q"), int(param("page", "1")), int(param("pageSize", "24")), **kwargs))
         if parts.path == "/api/detail":
             return self.send_json(self.server.extension_detail(param("id")))
         if parts.path == "/api/facts":

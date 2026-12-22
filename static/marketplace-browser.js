@@ -45,11 +45,14 @@
       signal?.removeEventListener('abort', cancel);
     }
   }
-  async function query(term, pageNumber, pageSize, flags, signal) {
+  const sortModes = {popular:4, recent:10, featured:12};
+  async function query(term, pageNumber, pageSize, flags, signal, options = {}) {
     const criteria = [{filterType:8, value:'Microsoft.VisualStudio.Code'}];
     const filter = {criteria, pageNumber, pageSize};
+    const category = (options.category || '').trim();
+    if (category) criteria.push({filterType:5, value:category});
     if (term) criteria.push({filterType:idPattern.test(term) ? 7 : 10, value:term});
-    else filter.sortBy = 4;
+    else filter.sortBy = sortModes[options.sort] || 4;
     const data = await request(gallery + '/extensionquery', {
       method:'POST', signal,
       headers:{Accept:'application/json;api-version=7.2-preview.1', 'Content-Type':'application/json'},
@@ -57,15 +60,30 @@
     });
     return data.results[0] || {};
   }
+  function verifiedDomain(publisher) {
+    if (!publisher?.isDomainVerified || !publisher.domain) return null;
+    try {
+      const raw = String(publisher.domain).trim();
+      return new URL(raw.includes('://') ? raw : 'https://' + raw).hostname.toLowerCase().replace(/^www\./, '') || null;
+    } catch { return null; }
+  }
+  function pricingOf(item) {
+    const flags = new Set(String(item.flags || '').split(',').map(f => f.trim().toLowerCase()).filter(Boolean));
+    if (flags.has('paid')) return 'PAID';
+    if (flags.has('trial')) return 'TRIAL';
+    return 'FREE';
+  }
   function summary(item) {
     const publisherId = item.publisher.publisherName;
     const id = publisherId + '.' + item.extensionName;
     const stat = name => item.statistics?.find(s => s.statisticName === name)?.value ?? null;
+    const publisherDomain = verifiedDomain(item.publisher);
     return {id, name:item.displayName || id, publisherId, publisher:item.publisher.displayName || publisherId,
+      publisherDomain, isDomainVerified:Boolean(publisherDomain), pricing:pricingOf(item),
       description:item.shortDescription || '', installs:stat('install'), rating:stat('averagerating'),
       ratingCount:stat('ratingcount'), icon:asset(item.versions?.[0], 'Icons.Default')};
   }
-  async function search(term = '', page = 1, size = 24, signal) {
+  async function search(term = '', page = 1, size = 24, signal, options = {}) {
     term = term.trim();
     if (/^https?:\/\//i.test(term)) {
       const link = new URL(term);
@@ -75,7 +93,7 @@
     }
     if (!Number.isInteger(page) || page < 1 || page > 100000 || !Number.isInteger(size) || size < 1 || size > 100)
       throw failure('invalid_request', 'Invalid page');
-    const result = await query(term, page, size, 1 | 2 | 128 | 256 | 512, signal);
+    const result = await query(term, page, size, 1 | 2 | 128 | 256 | 512, signal, options);
     const items = (result.extensions || []).map(summary);
     const count = result.resultMetadata?.flatMap(m => m.metadataItems || []).find(m => m.name === 'TotalCount')?.count;
     const total = count == null ? null : Number(count);

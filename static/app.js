@@ -4,14 +4,14 @@ const STATIC_MODE=document.documentElement.dataset.runtime!=='local';
 const asset=name=>new URL('./'+name,document.baseURI).href;
 const messages = {
   zh: {
-    headline:'在这里找到你的扩展',
+    headline:'Visual Studio Code 扩展',featured:'精选',mostPopular:'最受欢迎',recentlyAdded:'最新上架',seeMore:'查看更多',filterByCategory:'按分类 / 合集筛选',backHome:'← 返回首页',categoryTitle:c=>'分类：'+c,prevSlide:'上一页',nextSlide:'下一页',
     getDownloadCommand:'获取下载命令',downloadCommandTitle:'Linux 下载命令',downloadCommandHint:'在远程 Linux 终端运行，使用当前选择的版本和平台。',commandPreparing:'正在获取下载命令…',commandCopied:'✅ 下载命令已复制。',commandCopyFailed:'复制失败，请选中命令手动复制。',commandFailed:'❌ 无法获取下载命令：',
     staticBrowserHint:'浏览器直接从官方商店下载，进度和保存位置由浏览器管理。',cors_error:'浏览器无法访问 Marketplace，请检查网络，或使用本地 Python 模式。',
     downloadDestination:'下载到',browserDestination:'浏览器设备',serverDestination:'服务器',browserModeHint:'浏览器管理下载进度，文件通过服务流式传输，服务器不保存文件。',browserPreparing:'正在获取下载地址…', 
     universalPackage:platform=>'所选平台：'+platform+'。发布者为此版本提供通用包（Universal），文件名和安装命令使用实际包名。',
     worksWith:'兼容平台',resources:'资源',projectDetails:'项目详情',released:'发布日期',publisher:'发布者',identifier:'唯一标识',loadingFacts:'正在加载扩展信息…',support:'支持',issues:'问题反馈',repository:'代码仓库',homepage:'主页',license:'许可证',changelog:'更新日志',lastCommit:d=>'最近提交：'+d,pullRequests:n=>n+' 个拉取请求',openIssues:n=>n+' 个未解决问题',
     ratingLabel:(rating,count)=>rating+' / 5，'+count+' 个评分',categories:'分类',tags:'标签',moreInfo:'更多信息',lastUpdated:'更新时间',marketplace:'Marketplace ↗',eyebrow:'VISUAL STUDIO CODE 扩展',
-    searchPlaceholder:'搜索扩展名称、发布者.扩展名，或粘贴 Marketplace 链接',search:'搜索扩展',try:'试试',
+    searchPlaceholder:'搜索 Visual Studio Code 扩展、发布者.扩展名或链接',search:'搜索扩展',try:'试试',
     explore:'探索扩展',source:'来源 Microsoft Marketplace',loadMore:'加载更多',back:'← 返回搜索结果',
     loadingReadme:'正在加载扩展介绍…',loadingDetail:'正在加载扩展信息…',overview:'扩展介绍',viewMarketplace:'在 Marketplace 查看 ↗',
     task:'下载任务',downloadTitle:'下载 VSIX',downloadIntro:'选择版本和平台，保存到本地。',platform:'目标平台',version:'版本',
@@ -29,14 +29,14 @@ const messages = {
     retryPoll:'暂时无法获取进度，正在重连…',cannotCopy:'请选中命令并复制。'
   },
   en: {
-    headline:'Find your extension here.',
+    headline:'Extensions for Visual Studio Code',featured:'Featured',mostPopular:'Most Popular',recentlyAdded:'Recently Added',seeMore:'See more',filterByCategory:'Filter by category / collection',backHome:'← Back to home',categoryTitle:c=>c,prevSlide:'Previous',nextSlide:'Next',
     getDownloadCommand:'Get download command',downloadCommandTitle:'Linux download command',downloadCommandHint:'Run in a remote Linux terminal using the selected version and platform.',commandPreparing:'Preparing download command…',commandCopied:'✅ Download command copied.',commandCopyFailed:'Copy failed. Select and copy the command manually.',commandFailed:'❌ Could not get download command: ',
     staticBrowserHint:'Your browser downloads directly from the official Marketplace and manages the progress and save location.',cors_error:'Your browser could not reach the Marketplace. Check your connection or use the local Python mode.',
     downloadDestination:'Download to',browserDestination:'Browser device',serverDestination:'Server',browserModeHint:'Your browser manages download progress. The service streams the file without saving it on the server.',browserPreparing:'Preparing download…', 
     universalPackage:platform=>'Selected platform: '+platform+'. This version is provided as a universal package. The filename and install command use the actual package name.',
     worksWith:'Works with',resources:'Resources',projectDetails:'Project details',released:'Released on',publisher:'Publisher',identifier:'Unique identifier',loadingFacts:'Loading extension information…',support:'Support',issues:'Issues',repository:'Repository',homepage:'Homepage',license:'License',changelog:'Changelog',lastCommit:d=>'Last commit: '+d,pullRequests:n=>n+' pull requests',openIssues:n=>n+' open issues',
     ratingLabel:(rating,count)=>rating+' out of 5, '+count+' ratings',categories:'Categories',tags:'Tags',moreInfo:'More information',lastUpdated:'Last updated',marketplace:'Marketplace ↗',eyebrow:'VISUAL STUDIO CODE EXTENSIONS',
-    searchPlaceholder:'Search extensions, publisher.name, or a Marketplace URL',search:'Search',try:'Try',
+    searchPlaceholder:'Search Visual Studio Code extensions',search:'Search',try:'Try',
     explore:'Explore extensions',source:'From Microsoft Marketplace',loadMore:'Load more',back:'← Back to results',
     loadingReadme:'Loading the overview…',loadingDetail:'Loading extension details…',overview:'Overview',viewMarketplace:'View on Marketplace ↗',
     task:'Download task',downloadTitle:'Download VSIX',downloadIntro:'Choose a version and platform. Save it locally.',platform:'Target platform',version:'Version',
@@ -58,7 +58,10 @@ const messages = {
 let language;
 try { language = localStorage.getItem('vsix-language'); } catch {}
 if (!['zh','en'].includes(language)) language = navigator.language.startsWith('zh') ? 'zh' : 'en';
-let items=[], total=0, page=0, query='', detail=null, searchSerial=0, detailSerial=0, job=null, timer=null, previousSample=null;
+const MARKETPLACE_CATEGORIES=['AI','Azure','Chat','Data Science','Databases','Debuggers','Education','Extension Packs','Formatters','Keymaps','Language Model Tools','Language Packs','Linters','Machine Learning','Notebooks','Programming Languages','SCM Providers','Snippets','Testing','Themes','Visualization','Other'];
+let items=[], total=0, page=0, query='', activeSort='popular', activeCategory='', browseMode='home', shelvesLoaded=false, shelvesLoading=false;
+const shelves={featured:{items:[],offset:0},popular:{items:[],offset:0},recent:{items:[],offset:0}};
+let detail=null, searchSerial=0, detailSerial=0, job=null, timer=null, previousSample=null;
 let browserResolving=false, browserError=null;
 let commandResult=null, commandBusy=false, commandSerial=0, commandMessage='', commandError='';
 let pendingSearch=false, cachedCleanup=null, overviewController=null, factsController=null, factsData={};
@@ -86,7 +89,7 @@ async function request(path, body) {
   if(STATIC_MODE){
     const parsed=new URL(path,location.origin),params=parsed.searchParams;
     try{
-      if(parsed.pathname==='/api/search')return await window.VsixMarketplace.search(params.get('q')||'',Number(params.get('page')||1),Number(params.get('pageSize')||24));
+      if(parsed.pathname==='/api/search')return await window.VsixMarketplace.search(params.get('q')||'',Number(params.get('page')||1),Number(params.get('pageSize')||24),undefined,{sort:params.get('sort')||'',category:params.get('category')||''});
       if(parsed.pathname==='/api/detail')return await window.VsixMarketplace.detail(params.get('id'));
       if(['/api/browser-download','/api/download-link'].includes(parsed.pathname))return await window.VsixMarketplace.resolveDownload(body);
       throw new Error('This operation requires the local Python service.');
@@ -120,6 +123,8 @@ function applyLanguage() {
   $('query').setAttribute('aria-label',t('search'));
   $('language').textContent=language==='zh'?'English':'中文';
   $('platform').querySelector('[value=universal]').textContent=language==='zh'?'所有平台（通用包）':'All platforms (universal)';
+  renderCategories();
+  renderShelves();
   renderCards();
   renderSearchState();
   if(detail){ renderStats(); renderVersions(); if(!detail.readme&&!detail.readmeLoading)$('readme').textContent=t('readmeMissing'); }
@@ -136,38 +141,175 @@ $('language').addEventListener('click',()=>{
   try{localStorage.setItem('vsix-language',language);}catch{}
   applyLanguage();
 });
+function compactNumber(value){
+  const n=Number(value)||0;
+  if(n>=1e9)return (n/1e9).toFixed(1).replace(/\.0$/,'')+'B';
+  if(n>=1e6)return (n>=1e7?String(Math.round(n/1e6)):(n/1e6).toFixed(1).replace(/\.0$/,''))+'M';
+  if(n>=1e3)return (n>=1e5?String(Math.round(n/1e3)):(n/1e3).toFixed(1).replace(/\.0$/,''))+'K';
+  return String(Math.round(n));
+}
+function svgEl(viewBox,w,h,markup){
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox',viewBox);svg.setAttribute('width',String(w));svg.setAttribute('height',String(h));
+  svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+  svg.innerHTML=markup;
+  return svg;
+}
+function createRating(ratingValue,ratingCount,showCount=true){
+  const rating=Math.min(5,Math.max(0,Number(ratingValue)||0));
+  const group=document.createElement('span');group.className='rating-group';
+  group.setAttribute('role','img');
+  const count=ratingCount!=null?number(ratingCount):'—';
+  group.setAttribute('aria-label',t('ratingLabel',rating.toFixed(1),count));
+  group.title=group.getAttribute('aria-label');
+  const stars=document.createElement('span');stars.className='rating-stars';stars.setAttribute('aria-hidden','true');
+  const empty=document.createElement('span');empty.textContent='★★★★★';empty.className='stars-empty';
+  const filled=document.createElement('span');filled.textContent='★★★★★';filled.className='stars-filled';filled.style.width=(rating/5*100)+'%';
+  stars.append(empty,filled);
+  group.append(stars);
+  if(showCount){
+    const votes=document.createElement('span');votes.textContent=ratingCount!=null?' ('+count+')':' '+rating.toFixed(1);
+    group.append(votes);
+  }
+  return group;
+}
+function createCard(item){
+  const card=document.createElement('button');card.className='card';card.type='button';
+  card.title=[item.id,item.description].filter(Boolean).join(' — ');
+  const iconWrap=document.createElement('div');iconWrap.className='card-icon-wrap';
+  const image=document.createElement('img');image.src=item.icon||asset('extension-placeholder.png');image.alt='';image.loading='lazy';imageFallback(image);
+  iconWrap.append(image);
+  const name=document.createElement('h3');name.textContent=item.name;
+  const meta=document.createElement('div');meta.className='card-meta';
+  const pubCol=document.createElement('div');pubCol.className='card-publisher-col';
+  const publisher=document.createElement('div');publisher.className='card-publisher';publisher.textContent=item.publisher;
+  pubCol.append(publisher);
+  if(item.publisherDomain){
+    const verified=document.createElement('div');verified.className='card-verified';
+    const domain=document.createElement('span');domain.className='card-domain';domain.textContent=item.publisherDomain;
+    const badge=svgEl('0 0 16 16',13,13,'<path fill="#1f78c1" d="M8 .75 9.88 2.1l2.31-.28.88 2.16 2.16.88-.28 2.31L15.25 8l-1.35 1.88.28 2.31-2.16.88-.88 2.16-2.31-.28L8 15.25l-1.88-1.35-2.31.28-.88-2.16-2.16-.88.28-2.31L.75 8 2.1 6.12l-.28-2.31 2.16-.88.88-2.16 2.31.28L8 .75Z"/><path fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="m5.2 8.1 1.9 1.9 3.8-4"/>');
+    badge.classList.add('verified-badge');
+    verified.append(domain,badge);
+    pubCol.append(verified);
+  }
+  meta.append(pubCol);
+  if(item.installs!=null){
+    const installs=document.createElement('span');installs.className='card-installs';
+    installs.title=t('installs',number(item.installs));
+    const dlIcon=svgEl('0 0 16 16',13,13,'<path fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" d="M8 2.2v7.3M5.3 7 8 9.7 10.7 7M2.5 11.2v2.1h11v-2.1"/>');
+    const countText=document.createElement('span');countText.textContent=compactNumber(item.installs);
+    installs.append(dlIcon,countText);
+    meta.append(installs);
+  }
+  const footer=document.createElement('div');footer.className='card-stats';
+  if(item.rating!=null){
+    footer.append(createRating(item.rating,item.ratingCount,false));
+  }else{
+    const spacer=document.createElement('span');footer.append(spacer);
+  }
+  const price=document.createElement('span');price.className='card-price';price.textContent=item.pricing||'FREE';
+  footer.append(price);
+  card.append(iconWrap,name,meta,footer);
+  card.addEventListener('click',()=>{location.hash='/extension/'+encodeURIComponent(item.id);});
+  return card;
+}
+function shelfPageSize(){
+  if(window.innerWidth<=560)return 2;
+  if(window.innerWidth<=820)return 3;
+  if(window.innerWidth<=1120)return 4;
+  return 6;
+}
+function renderShelves(){
+  const perPage=shelfPageSize();
+  for(const key of ['featured','popular','recent']){
+    const shelf=shelves[key];
+    const container=$('shelf-'+key);
+    if(!container)continue;
+    const section=container.closest('.shelf');
+    const prev=section.querySelector('.carousel-arrow.prev');
+    const next=section.querySelector('.carousel-arrow.next');
+    prev.setAttribute('aria-label',t('prevSlide'));
+    next.setAttribute('aria-label',t('nextSlide'));
+    const maxOffset=Math.max(0,shelf.items.length-perPage);
+    if(shelf.offset>maxOffset)shelf.offset=maxOffset;
+    const slice=shelf.items.slice(shelf.offset,shelf.offset+perPage);
+    container.replaceChildren(...slice.map(createCard));
+    const showArrows=shelf.items.length>perPage;
+    prev.hidden=!showArrows;next.hidden=!showArrows;
+    prev.disabled=shelf.offset<=0;
+    next.disabled=shelf.offset>=maxOffset;
+  }
+}
+function renderCategories(){
+  const grid=$('category-grid');
+  if(!grid)return;
+  grid.replaceChildren(...MARKETPLACE_CATEGORIES.map(cat=>{
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='category-tile';btn.textContent=cat;
+    btn.addEventListener('click',()=>openListView({category:cat,sort:'popular'}));
+    return btn;
+  }));
+}
+function syncBrowseMode(){
+  const isHome=browseMode==='home';
+  $('home-shelves').hidden=!isHome;
+  $('list-view').hidden=isHome;
+}
+async function loadHomeShelves(){
+  if(shelvesLoaded||shelvesLoading)return;
+  shelvesLoading=true;$('search-error').hidden=true;
+  try{
+    const [featured,popular,recent]=await Promise.all([
+      request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:12,sort:'featured'})),
+      request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:24,sort:'popular'})),
+      request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:24,sort:'recent'})),
+    ]);
+    shelves.featured={items:featured.items||[],offset:0};
+    shelves.popular={items:popular.items||[],offset:0};
+    shelves.recent={items:recent.items||[],offset:0};
+    shelvesLoaded=true;
+    renderShelves();
+  }catch(error){
+    $('search-error').textContent=error.message;$('search-error').hidden=false;
+  }finally{shelvesLoading=false;}
+}
+function showHome(){
+  browseMode='home';query='';activeCategory='';activeSort='popular';$('query').value='';
+  $('search-error').hidden=true;
+  syncBrowseMode();
+  if(shelvesLoaded)renderShelves();else loadHomeShelves();
+}
+function openListView({q='',sort='popular',category=''}={}){
+  browseMode='list';
+  query=q.trim();activeSort=sort||'popular';activeCategory=category||'';
+  $('query').value=query;
+  syncBrowseMode();
+  search(false);
+}
 function renderSearchState(){
-  $('results-title').textContent=query?t('queryTitle',query):t('explore');
+  let heading=t('explore');
+  if(query)heading=t('queryTitle',query);
+  else if(activeCategory)heading=t('categoryTitle',activeCategory);
+  else if(activeSort==='popular')heading=t('mostPopular');
+  else if(activeSort==='recent')heading=t('recentlyAdded');
+  else if(activeSort==='featured')heading=t('featured');
+  $('results-title').textContent=heading;
   $('result-status').textContent=pendingSearch?t('searching'):page?(items.length?t('resultCount',number(items.length),number(total)):t('noResults')):'';
   $('more').textContent=t(pendingSearch?'loading':'loadMore');
 }
 function renderCards(){
-  $('results').replaceChildren();
-  for(const item of items){
-    const card=document.createElement('button'); card.className='card'; card.type='button';
-    const top=document.createElement('div');top.className='card-top';
-    const image=document.createElement('img');image.src=item.icon||asset('extension-placeholder.png');image.alt='';image.loading='lazy';imageFallback(image);
-    const title=document.createElement('div');title.className='card-title';
-    const name=document.createElement('h3');name.textContent=item.name;
-    const publisher=document.createElement('div');publisher.className='card-publisher';publisher.textContent=item.publisher;
-    title.append(name,publisher);top.append(image,title);
-    const id=document.createElement('div');id.className='card-id';id.textContent=item.id;
-    const description=document.createElement('p');description.className='card-description';description.textContent=item.description;
-    const stats=document.createElement('div');stats.className='card-stats';
-    stats.textContent=[item.installs!=null?t('installs',number(item.installs)):null,item.rating?'★ '+Number(item.rating).toFixed(1):null].filter(Boolean).join('   ·   ');
-    card.append(top,id,description,stats);
-    card.addEventListener('click',()=>{location.hash='/extension/'+encodeURIComponent(item.id);});
-    $('results').append(card);
-  }
+  $('results').replaceChildren(...items.map(createCard));
 }
 async function search(more=false){
-  const term=$('query').value.trim();
-  
   const serial=++searchSerial;
-  if(!more){items=[];page=0;total=0;query=term;$('more').hidden=true;renderCards();}
+  if(!more){items=[];page=0;total=0;$('more').hidden=true;renderCards();}
   pendingSearch=true;renderSearchState();$('search-error').hidden=true;$('more').disabled=true;
   try{
-    const result=await request('/api/search?'+new URLSearchParams({q:query,page:page+1,pageSize:24}));
+    const qs=new URLSearchParams({q:query,page:page+1,pageSize:24});
+    if(activeSort)qs.set('sort',activeSort);
+    if(activeCategory)qs.set('category',activeCategory);
+    const result=await request('/api/search?'+qs);
     if(serial!==searchSerial)return;
     const seen=new Set(items.map(x=>x.id.toLowerCase()));
     items.push(...result.items.filter(x=>!seen.has(x.id.toLowerCase())));
@@ -181,9 +323,26 @@ async function search(more=false){
     if(serial===searchSerial){pendingSearch=false;$('more').disabled=false;renderSearchState();}
   }
 }
-$('search-form').addEventListener('submit',e=>{e.preventDefault();search();});
+$('search-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const term=$('query').value.trim();
+  if(!term){showHome();return;}
+  openListView({q:term,sort:'popular',category:''});
+});
 $('more').addEventListener('click',()=>search(true));
-for(const button of document.querySelectorAll('[data-query]'))button.addEventListener('click',()=>{$('query').value=button.dataset.query;search();});
+$('back-home').addEventListener('click',()=>showHome());
+for(const button of document.querySelectorAll('[data-query]'))button.addEventListener('click',()=>openListView({q:button.dataset.query}));
+for(const button of document.querySelectorAll('[data-see-more]'))button.addEventListener('click',()=>openListView({sort:button.dataset.seeMore}));
+for(const button of document.querySelectorAll('.carousel-arrow'))button.addEventListener('click',()=>{
+  const key=button.closest('.shelf').dataset.shelf;
+  const shelf=shelves[key];
+  const step=shelfPageSize();
+  const maxOffset=Math.max(0,shelf.items.length-step);
+  shelf.offset=Math.min(maxOffset,Math.max(0,shelf.offset+Number(button.dataset.dir)*step));
+  renderShelves();
+});
+window.addEventListener('resize',()=>{if(browseMode==='home'&&shelvesLoaded)renderShelves();});
+document.querySelector('.brand')?.addEventListener('click',()=>{if(!location.hash||location.hash==='#/'||location.hash==='#')showHome();});
 $('back').addEventListener('click',()=>{location.hash='/';});
 function renderStats(){
   const stats=[];
@@ -193,22 +352,8 @@ function renderStats(){
     installs.textContent='↓ '+t('installs',number(detail.installs));
     stats.push(installs);
   }
-  if(detail.rating!=null){
-    const rating=Math.min(5,Math.max(0,Number(detail.rating)||0));
-    const group=document.createElement('span');group.className='rating-group';
-    group.setAttribute('role','img');
-    const count=detail.ratingCount!=null?number(detail.ratingCount):'—';
-    group.setAttribute('aria-label',t('ratingLabel',rating.toFixed(1),count));
-    group.title=group.getAttribute('aria-label');
-    const stars=document.createElement('span');stars.className='rating-stars';stars.setAttribute('aria-hidden','true');
-    const empty=document.createElement('span');empty.textContent='★★★★★';empty.className='stars-empty';
-    const filled=document.createElement('span');filled.textContent='★★★★★';filled.className='stars-filled';filled.style.width=(rating/5*100)+'%';
-    stars.append(empty,filled);
-    const votes=document.createElement('span');votes.textContent=detail.ratingCount!=null?' ('+count+')':' '+rating.toFixed(1);
-    group.append(stars,votes);stats.push(group);
-  }
+  if(detail.rating!=null)stats.push(createRating(detail.rating,detail.ratingCount,true));
   $('detail-stats').replaceChildren(...stats);
-
 }
 function renderVersions(){
   const selected=$('version').value;
@@ -588,4 +733,4 @@ if(STATIC_MODE){
 updateDestination();
 document.documentElement.dataset.appReady='true';
 applyLanguage();route();
-$('query').value='';search();
+renderCategories();showHome();
