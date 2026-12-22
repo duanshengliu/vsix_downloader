@@ -204,6 +204,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
     def test_local_mode_retains_server_destination_and_api(self):
+        from playwright.sync_api import expect
         with tempfile.TemporaryDirectory() as folder:
             server = web.Server(("127.0.0.1", 0), Path(folder))
             worker = Thread(target=server.serve_forever, daemon=True)
