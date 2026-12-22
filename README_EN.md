@@ -1,4 +1,4 @@
-<p align="center"><img src="static/icon-lightning.png" width="96" alt="VSIX Downloader logo"></p>
+<p align="center"><a href="https://duanshengliu.github.io/vsix_downloader/"><img src="static/icon-lightning.png" width="96" alt="VSIX Downloader logo"></a></p>
 
 <h1 align="center"><a href="https://duanshengliu.github.io/vsix_downloader/">VSIX Downloader</a></h1>
 
