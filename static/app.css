@@ -77,14 +77,18 @@ h2 { font-size: 19px; font-weight: 650; }
 .suggestions button { border: 1px solid #dcdcdc; background: #fff; color: #555; border-radius: 2px; padding: 2px 10px; font-size: 12px; transition: border-color .15s, color .15s; }
 .suggestions button:hover { border-color: #0067b8; color: #0067b8; }
 .results-section { padding-top: 12px; padding-bottom: 44px; min-height: 360px; }
-.home-shelves { display: grid; gap: 32px; }
+.home-shelves { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.shelf { min-width: 0; }
 .shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .shelf-header h2, .category-section h2 { font-size: 18px; font-weight: 400; color: #222; letter-spacing: 0; }
 .see-more-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 2px 0; font-size: 13px; color: #0067b8; cursor: pointer; }
 .see-more-btn:hover { text-decoration: underline; }
 .see-more-btn svg { display: block; flex-shrink: 0; }
-.shelf-carousel { position: relative; }
-.carousel-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 48px; border: 0; background: transparent; color: #0067b8; padding: 0; transition: color .15s, opacity .15s; }
+.shelf-carousel { position: relative; min-width: 0; }
+.shelf-viewport { overflow: hidden; margin: -8px -6px -14px; padding: 8px 6px 14px; }
+.shelf-track { --shelf-cols: 6; --shelf-gap: 14px; display: flex; gap: var(--shelf-gap); transform: translate3d(0, 0, 0); transition: transform .42s cubic-bezier(.22, .61, .36, 1); will-change: transform; }
+.shelf-track > .card { flex: 0 0 calc((100% - (var(--shelf-cols) - 1) * var(--shelf-gap)) / var(--shelf-cols)); min-width: 0; }
+.carousel-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 48px; border: 0; border-radius: 4px; background: transparent; color: #0067b8; padding: 0; transition: color .15s, opacity .15s; }
 .carousel-arrow.prev { left: -34px; }
 .carousel-arrow.next { right: -34px; }
 .carousel-arrow:hover:not(:disabled) { color: #004e8c; }
@@ -233,6 +237,7 @@ footer { display: flex; align-items: flex-start; justify-content: space-between;
 }
 @media(max-width:1120px) {
   .cards, .category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .shelf-track { --shelf-cols: 4; }
 }
 @media(max-width:950px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; }
@@ -240,6 +245,7 @@ footer { display: flex; align-items: flex-start; justify-content: space-between;
 }
 @media(max-width:820px) {
   .cards, .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shelf-track { --shelf-cols: 3; }
   .carousel-arrow.prev { left: -20px; }
   .carousel-arrow.next { right: -20px; }
 }
@@ -258,6 +264,7 @@ footer { display: flex; align-items: flex-start; justify-content: space-between;
   .hero-content { padding-top: 24px; padding-bottom: 16px; }
   .search-form input { padding: 10px 12px; font-size: 13px; }
   .cards, .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .shelf-track { --shelf-cols: 2; --shelf-gap: 10px; }
   .carousel-arrow { width: 24px; }
   .carousel-arrow.prev { left: -16px; }
   .carousel-arrow.next { right: -16px; }
@@ -275,7 +282,7 @@ footer { display: flex; align-items: flex-start; justify-content: space-between;
   .extension-facts { margin-bottom: 24px; }
   footer { flex-direction: column; gap: 7px; }
 }
-@media(prefers-reduced-motion:reduce) { .spinner { animation-duration: 2s; } .readme-section { animation: none; } }
+@media(prefers-reduced-motion:reduce) { .spinner { animation-duration: 2s; } .readme-section { animation: none; } .shelf-track { transition: none; } }
 
 .platform-note { background: #eef5fa; border-left: 3px solid #6c9ebd; padding: 10px 12px; margin: 12px 0; color: #365870; font-size: 12.1px; line-height: 1.65; }
 .copy-row .secondary { flex-shrink: 0; white-space: nowrap; }
