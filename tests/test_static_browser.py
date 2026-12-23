@@ -315,5 +315,95 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertIn('复制失败', page.locator('#download-command-message').inner_text())
 
 
+    def test_homepage_shelves_cache_prefetch_and_skeletons(self):
+        from playwright.sync_api import expect
+
+        def make_entry(prefix, idx, title=None):
+            return {
+                "publisher": {"publisherName": f"pub-{prefix}", "displayName": f"Pub {prefix}"},
+                "extensionName": f"ext-{idx}",
+                "displayName": title or f"{prefix} Extension {idx}",
+                "shortDescription": f"Description {idx}",
+                "statistics": [
+                    {"statisticName": "install", "value": 1000 - idx},
+                    {"statisticName": "averagerating", "value": 4.5},
+                    {"statisticName": "ratingcount", "value": 10},
+                ],
+                "versions": [{"version": "1.0.0", "targetPlatform": "universal", "files": []}],
+            }
+
+        def payload(prefix, size, title_prefix=None):
+            return {
+                "results": [{
+                    "extensions": [
+                        make_entry(prefix, i, f"{title_prefix} {i}" if title_prefix else None)
+                        for i in range(size)
+                    ],
+                    "resultMetadata": [
+                        {"metadataType": "ResultCount", "metadataItems": [{"name": "TotalCount", "count": 100}]}
+                    ],
+                }]
+            }
+
+        sort_names = {12: "featured", 4: "popular", 10: "recent"}
+        requests_seen = []
+        pending_recent = []
+        reload_phase = None
+        pending_reload = []
+
+        def handle_query(route):
+            body = json.loads(route.request.post_data or "{}")
+            first = (body.get("filters") or [{}])[0]
+            sort_by = first.get("sortBy")
+            size = int(first.get("pageSize") or 0)
+            requests_seen.append((sort_by, size))
+            if reload_phase == "hold":
+                pending_reload.append((route, sort_by, size))
+                return
+            if reload_phase == "refresh":
+                name = sort_names.get(sort_by, "other")
+                route.fulfill(json=payload(name, size, f"Refreshed {name}"))
+                return
+            if sort_by == 10 and size == 6:
+                pending_recent.append(route)
+                return
+            route.fulfill(json=payload(sort_names.get(sort_by, "other"), size))
+
+        context = self.context()
+        context.route("**/extensionquery", handle_query)
+        page = context.new_page()
+        base = f"http://127.0.0.1:{self.pages_server.server_port}/vsix_downloader/"
+
+        self.ci_stage = "Render fast shelves independently while slow shelf shows skeletons"
+        page.goto(base, wait_until="domcontentloaded")
+        expect(page.locator("#shelf-popular > .card:not(.card-skeleton)")).to_have_count(24)
+        expect(page.locator("#shelf-featured > .card:not(.card-skeleton)")).to_have_count(12)
+        expect(page.locator("#shelf-recent > .card-skeleton")).not_to_have_count(0)
+
+        self.ci_stage = "Fulfill slow shelf and verify initial 6-item fetch plus prefetch"
+        self.assertTrue(pending_recent)
+        for route in pending_recent:
+            route.fulfill(json=payload("recent", 6))
+        expect(page.locator("#shelf-recent > .card:not(.card-skeleton)")).to_have_count(24)
+        for pair in ((4, 6), (4, 24), (12, 6), (12, 12), (10, 6), (10, 24)):
+            self.assertIn(pair, requests_seen)
+
+        self.ci_stage = "Serve cached shelves immediately on reload and revalidate in background"
+        cached = page.evaluate("JSON.parse(localStorage.getItem('vsix-home-shelves-v1') || 'null')")
+        self.assertIsNotNone(cached)
+        self.assertEqual(len(cached["shelves"]["popular"]), 24)
+        reload_phase = "hold"
+        with page.expect_request("**/extensionquery"):
+            page.reload(wait_until="domcontentloaded")
+        expect(page.locator("#shelf-popular > .card:not(.card-skeleton)")).to_have_count(24)
+        expect(page.locator("#shelf-popular .card-skeleton")).to_have_count(0)
+        self.assertTrue(pending_reload)
+        reload_phase = "refresh"
+        for route, sort_by, size in pending_reload:
+            name = sort_names.get(sort_by, "other")
+            route.fulfill(json=payload(name, size, f"Refreshed {name}"))
+        expect(page.locator("#shelf-popular > .card").first).to_contain_text("Refreshed popular 0")
+
+
 if __name__ == "__main__":
     unittest.main()

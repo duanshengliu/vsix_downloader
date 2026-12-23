@@ -432,12 +432,10 @@ class Handler(BaseHTTPRequestHandler):
             return params.get(key, [default])[0]
 
         if parts.path == "/api/search":
-            kwargs = {}
-            if param("sort"):
-                kwargs["sort"] = param("sort")
-            if param("category"):
-                kwargs["category"] = param("category")
-            return self.send_json(search(param("q"), int(param("page", "1")), int(param("pageSize", "24")), **kwargs))
+            return self.send_json(self.server.cached_search(
+                param("q"), int(param("page", "1")), int(param("pageSize", "24")),
+                sort=param("sort"), category=param("category"),
+            ))
         if parts.path == "/api/detail":
             return self.send_json(self.server.extension_detail(param("id")))
         if parts.path == "/api/facts":
@@ -562,6 +560,28 @@ class Server(ThreadingHTTPServer):
         self.pending_detail = {}
         self.detail_cache = {}
         self.readme_cache = {}
+        self.shelf_cache = {}
+        self.shelf_cache_lock = Lock()
+
+    def cached_search(self, term, page=1, page_size=24, *, sort="", category=""):
+        cache_key = None
+        if not term.strip() and not category.strip() and page == 1 and sort in ("featured", "popular", "recent"):
+            cache_key = (sort, page_size)
+            now = monotonic()
+            with self.shelf_cache_lock:
+                entry = self.shelf_cache.get(cache_key)
+                if entry and entry[0] > now:
+                    return entry[1]
+        kwargs = {}
+        if sort:
+            kwargs["sort"] = sort
+        if category:
+            kwargs["category"] = category
+        result = search(term, page, page_size, **kwargs)
+        if cache_key is not None:
+            with self.shelf_cache_lock:
+                self.shelf_cache[cache_key] = (monotonic() + 300, result)
+        return result
 
     def add_browser_file(self, source, filename):
         now = monotonic()
