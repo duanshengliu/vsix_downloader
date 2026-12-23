@@ -348,7 +348,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         sort_names = {12: "featured", 4: "popular", 10: "recent"}
         requests_seen = []
         pending_recent = []
-        hold_all = False
+        reload_phase = None
         pending_reload = []
 
         def handle_query(route):
@@ -357,8 +357,12 @@ class BrowserAcceptanceTests(unittest.TestCase):
             sort_by = first.get("sortBy")
             size = int(first.get("pageSize") or 0)
             requests_seen.append((sort_by, size))
-            if hold_all:
+            if reload_phase == "hold":
                 pending_reload.append((route, sort_by, size))
+                return
+            if reload_phase == "refresh":
+                name = sort_names.get(sort_by, "other")
+                route.fulfill(json=payload(name, size, f"Refreshed {name}"))
                 return
             if sort_by == 10 and size == 6:
                 pending_recent.append(route)
@@ -388,12 +392,13 @@ class BrowserAcceptanceTests(unittest.TestCase):
         cached = page.evaluate("JSON.parse(localStorage.getItem('vsix-home-shelves-v1') || 'null')")
         self.assertIsNotNone(cached)
         self.assertEqual(len(cached["shelves"]["popular"]), 24)
-        hold_all = True
+        reload_phase = "hold"
         with page.expect_request("**/extensionquery"):
             page.reload(wait_until="domcontentloaded")
         expect(page.locator("#shelf-popular > .card:not(.card-skeleton)")).to_have_count(24)
         expect(page.locator("#shelf-popular .card-skeleton")).to_have_count(0)
         self.assertTrue(pending_reload)
+        reload_phase = "refresh"
         for route, sort_by, size in pending_reload:
             name = sort_names.get(sort_by, "other")
             route.fulfill(json=payload(name, size, f"Refreshed {name}"))

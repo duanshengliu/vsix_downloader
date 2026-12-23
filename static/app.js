@@ -242,7 +242,7 @@ function renderShelfSkeleton(key){
   section.querySelector('.carousel-arrow.next').hidden=true;
 }
 function shelfSignature(list){
-  return list.map(item=>[item.id,item.installs??'',item.rating??'',item.ratingCount??''].join(':')).join('|');
+  return list.map(item=>[item.id,item.name??'',item.publisher??'',item.publisherDomain??'',item.pricing??'',item.installs??'',item.rating??'',item.ratingCount??''].join(':')).join('|');
 }
 function readShelfCache(){
   try{
