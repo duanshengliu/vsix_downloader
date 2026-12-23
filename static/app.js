@@ -59,8 +59,14 @@ let language;
 try { language = localStorage.getItem('vsix-language'); } catch {}
 if (!['zh','en'].includes(language)) language = navigator.language.startsWith('zh') ? 'zh' : 'en';
 const MARKETPLACE_CATEGORIES=['AI','Azure','Chat','Data Science','Databases','Debuggers','Education','Extension Packs','Formatters','Keymaps','Language Model Tools','Language Packs','Linters','Machine Learning','Notebooks','Programming Languages','SCM Providers','Snippets','Testing','Themes','Visualization','Other'];
-let items=[], total=0, page=0, query='', activeSort='popular', activeCategory='', browseMode='home', shelvesLoaded=false, shelvesLoading=false;
-const shelves={featured:{items:[],offset:0},popular:{items:[],offset:0},recent:{items:[],offset:0}};
+const SHELF_CACHE_KEY='vsix-home-shelves-v1', SHELF_CACHE_MAX_AGE=86400000;
+const SHELF_CONFIG={featured:{initial:6,full:12},popular:{initial:6,full:24},recent:{initial:6,full:24}};
+let items=[], total=0, page=0, query='', activeSort='popular', activeCategory='', browseMode='home', shelvesInitialized=false;
+const shelves={
+  featured:{items:[],offset:0,hasMore:false,loaded:false,fullLoaded:false,loading:false,prefetchPromise:null},
+  popular:{items:[],offset:0,hasMore:false,loaded:false,fullLoaded:false,loading:false,prefetchPromise:null},
+  recent:{items:[],offset:0,hasMore:false,loaded:false,fullLoaded:false,loading:false,prefetchPromise:null},
+};
 let detail=null, searchSerial=0, detailSerial=0, job=null, timer=null, previousSample=null;
 let browserResolving=false, browserError=null;
 let commandResult=null, commandBusy=false, commandSerial=0, commandMessage='', commandError='';
@@ -220,6 +226,43 @@ function shelfPageSize(){
   if(window.innerWidth<=1120)return 4;
   return 6;
 }
+function createSkeletonCard(){
+  const card=document.createElement('div');card.className='card card-skeleton';card.setAttribute('aria-hidden','true');
+  card.innerHTML='<div class="skel skel-icon"></div><div class="skel skel-title"></div><div class="skel-meta"><div class="skel skel-pub"></div><div class="skel skel-dl"></div></div><div class="skel-footer"><div class="skel skel-stars"></div><div class="skel skel-price"></div></div>';
+  return card;
+}
+function renderShelfSkeleton(key){
+  const container=$('shelf-'+key);
+  if(!container)return;
+  const count=shelfPageSize();
+  container.style.transform='translate3d(0, 0, 0)';
+  container.replaceChildren(...Array.from({length:count},createSkeletonCard));
+  const section=container.closest('.shelf');
+  section.querySelector('.carousel-arrow.prev').hidden=true;
+  section.querySelector('.carousel-arrow.next').hidden=true;
+}
+function shelfSignature(list){
+  return list.map(item=>[item.id,item.installs??'',item.rating??'',item.ratingCount??''].join(':')).join('|');
+}
+function readShelfCache(){
+  try{
+    const raw=localStorage.getItem(SHELF_CACHE_KEY);
+    if(!raw)return null;
+    const parsed=JSON.parse(raw);
+    if(!parsed||typeof parsed!=='object'||!parsed.shelves)return null;
+    if(Date.now()-(Number(parsed.ts)||0)>SHELF_CACHE_MAX_AGE)return null;
+    return parsed.shelves;
+  }catch{return null;}
+}
+function saveShelfCache(){
+  try{
+    const payload={ts:Date.now(),shelves:{}};
+    for(const key of ['featured','popular','recent']){
+      if(shelves[key].items.length)payload.shelves[key]=shelves[key].items;
+    }
+    if(Object.keys(payload.shelves).length)localStorage.setItem(SHELF_CACHE_KEY,JSON.stringify(payload));
+  }catch{}
+}
 function updateShelfPosition(key){
   const perPage=shelfPageSize();
   const shelf=shelves[key];
@@ -233,19 +276,22 @@ function updateShelfPosition(key){
   const maxOffset=Math.max(0,shelf.items.length-perPage);
   if(shelf.offset>maxOffset)shelf.offset=maxOffset;
   container.style.transform=shelf.offset?`translate3d(calc(-${shelf.offset} * ((100% + var(--shelf-gap)) / var(--shelf-cols))), 0, 0)`:'translate3d(0, 0, 0)';
-  const showArrows=shelf.items.length>perPage;
+  const canGrow=!shelf.fullLoaded&&shelf.hasMore;
+  const showArrows=shelf.items.length>perPage||canGrow;
   prev.hidden=!showArrows;next.hidden=!showArrows;
   prev.disabled=shelf.offset<=0;
-  next.disabled=shelf.offset>=maxOffset;
+  next.disabled=shelf.offset>=maxOffset&&!canGrow;
+}
+function renderShelf(key){
+  const shelf=shelves[key];
+  const container=$('shelf-'+key);
+  if(!container)return;
+  if(!shelf.items.length&&shelf.loading){renderShelfSkeleton(key);return;}
+  container.replaceChildren(...shelf.items.map(createCard));
+  updateShelfPosition(key);
 }
 function renderShelves(){
-  for(const key of ['featured','popular','recent']){
-    const shelf=shelves[key];
-    const container=$('shelf-'+key);
-    if(!container)continue;
-    container.replaceChildren(...shelf.items.map(createCard));
-    updateShelfPosition(key);
-  }
+  for(const key of ['featured','popular','recent'])renderShelf(key);
 }
 function renderCategories(){
   const grid=$('category-grid');
@@ -262,29 +308,79 @@ function syncBrowseMode(){
   $('home-shelves').hidden=!isHome;
   $('list-view').hidden=isHome;
 }
-async function loadHomeShelves(){
-  if(shelvesLoaded||shelvesLoading)return;
-  shelvesLoading=true;$('search-error').hidden=true;
+function prefetchShelfFull(key){
+  const shelf=shelves[key];
+  const {full}=SHELF_CONFIG[key];
+  if(shelf.fullLoaded||!shelf.hasMore)return Promise.resolve();
+  if(shelf.prefetchPromise)return shelf.prefetchPromise;
+  shelf.prefetchPromise=request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:full,sort:key}))
+    .then(result=>{
+      const nextItems=result.items||[];
+      shelf.fullLoaded=true;
+      shelf.hasMore=Boolean(result.hasMore);
+      if(nextItems.length&&shelfSignature(nextItems)!==shelfSignature(shelf.items)){
+        shelf.items=nextItems;
+        renderShelf(key);
+      }else{
+        updateShelfPosition(key);
+      }
+      saveShelfCache();
+    })
+    .catch(()=>{})
+    .finally(()=>{shelf.prefetchPromise=null;});
+  return shelf.prefetchPromise;
+}
+async function loadShelf(key,hasCache){
+  const shelf=shelves[key];
+  const {initial,full}=SHELF_CONFIG[key];
+  shelf.loading=true;
+  if(!hasCache)renderShelfSkeleton(key);
+  const size=hasCache?full:initial;
   try{
-    const [featured,popular,recent]=await Promise.all([
-      request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:12,sort:'featured'})),
-      request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:24,sort:'popular'})),
-      request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:24,sort:'recent'})),
-    ]);
-    shelves.featured={items:featured.items||[],offset:0};
-    shelves.popular={items:popular.items||[],offset:0};
-    shelves.recent={items:recent.items||[],offset:0};
-    shelvesLoaded=true;
-    renderShelves();
+    const result=await request('/api/search?'+new URLSearchParams({q:'',page:1,pageSize:size,sort:key}));
+    const nextItems=result.items||[];
+    shelf.loaded=true;
+    shelf.loading=false;
+    shelf.hasMore=Boolean(result.hasMore);
+    if(size>=full||!shelf.hasMore)shelf.fullLoaded=true;
+    if(!hasCache||shelfSignature(nextItems)!==shelfSignature(shelf.items)){
+      shelf.items=nextItems;
+      renderShelf(key);
+    }else{
+      updateShelfPosition(key);
+    }
+    saveShelfCache();
+    if(!shelf.fullLoaded&&shelf.hasMore)prefetchShelfFull(key);
   }catch(error){
-    $('search-error').textContent=error.message;$('search-error').hidden=false;
-  }finally{shelvesLoading=false;}
+    shelf.loading=false;
+    if(!shelf.items.length){
+      renderShelf(key);
+      if(!$('search-error').textContent){
+        $('search-error').textContent=error.message;$('search-error').hidden=false;
+      }
+    }
+  }
+}
+function loadHomeShelves(){
+  if(shelvesInitialized)return;
+  shelvesInitialized=true;$('search-error').hidden=true;$('search-error').textContent='';
+  const cached=readShelfCache();
+  for(const key of ['featured','popular','recent']){
+    const cachedItems=Array.isArray(cached?.[key])&&cached[key].length?cached[key]:null;
+    if(cachedItems){
+      shelves[key].items=cachedItems;
+      shelves[key].loaded=true;
+      shelves[key].hasMore=cachedItems.length>=SHELF_CONFIG[key].initial;
+      renderShelf(key);
+    }
+    loadShelf(key,Boolean(cachedItems));
+  }
 }
 function showHome(){
   browseMode='home';query='';activeCategory='';activeSort='popular';$('query').value='';
   $('search-error').hidden=true;
   syncBrowseMode();
-  if(shelvesLoaded)renderShelves();else loadHomeShelves();
+  if(shelvesInitialized)renderShelves();else loadHomeShelves();
 }
 function openListView({q='',sort='popular',category=''}={}){
   browseMode='list';
@@ -339,15 +435,19 @@ $('more').addEventListener('click',()=>search(true));
 $('back-home').addEventListener('click',()=>showHome());
 for(const button of document.querySelectorAll('[data-query]'))button.addEventListener('click',()=>openListView({q:button.dataset.query}));
 for(const button of document.querySelectorAll('[data-see-more]'))button.addEventListener('click',()=>openListView({sort:button.dataset.seeMore}));
-for(const button of document.querySelectorAll('.carousel-arrow'))button.addEventListener('click',()=>{
+for(const button of document.querySelectorAll('.carousel-arrow'))button.addEventListener('click',async()=>{
   const key=button.closest('.shelf').dataset.shelf;
   const shelf=shelves[key];
+  const dir=Number(button.dataset.dir);
   const step=shelfPageSize();
+  if(dir>0&&!shelf.fullLoaded&&shelf.hasMore&&shelf.offset+step>=shelf.items.length){
+    await prefetchShelfFull(key);
+  }
   const maxOffset=Math.max(0,shelf.items.length-step);
-  shelf.offset=Math.min(maxOffset,Math.max(0,shelf.offset+Number(button.dataset.dir)*step));
+  shelf.offset=Math.min(maxOffset,Math.max(0,shelf.offset+dir*step));
   updateShelfPosition(key);
 });
-window.addEventListener('resize',()=>{if(browseMode==='home'&&shelvesLoaded)for(const key of ['featured','popular','recent'])updateShelfPosition(key);});
+window.addEventListener('resize',()=>{if(browseMode==='home'&&shelvesInitialized)for(const key of ['featured','popular','recent'])updateShelfPosition(key);});
 document.querySelector('.brand')?.addEventListener('click',()=>{if(!location.hash||location.hash==='#/'||location.hash==='#')showHome();});
 $('back').addEventListener('click',()=>{location.hash='/';});
 function renderStats(){

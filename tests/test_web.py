@@ -328,5 +328,20 @@ class WebTests(unittest.TestCase):
             enable.assert_called_once()
 
 
+    def test_homepage_shelf_search_is_cached_with_ttl(self):
+        payload = {"items": [{"id": "sample.ext", "name": "Sample"}], "total": 1, "page": 1, "pageSize": 6, "hasMore": False}
+        self.server.shelf_cache.clear()
+        with patch.object(web, "search", return_value=payload) as mocked:
+            first_status, first_body = self.request("/api/search?q=&page=1&pageSize=6&sort=popular")
+            second_status, second_body = self.request("/api/search?q=&page=1&pageSize=6&sort=popular")
+            self.assertEqual((first_status, second_status), (200, 200))
+            self.assertEqual(first_body, payload)
+            self.assertEqual(second_body, payload)
+            self.assertEqual(mocked.call_count, 1)
+            # Non-empty search queries must not be served from shelf cache.
+            self.request("/api/search?q=python&page=1&pageSize=24")
+            self.assertEqual(mocked.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
