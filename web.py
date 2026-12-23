@@ -11,6 +11,7 @@ from importlib.resources import files
 from io import BufferedReader
 import json
 import logging
+import os
 from pathlib import Path
 import re
 import shutil
@@ -53,7 +54,63 @@ def diagnostic_text(value, limit=2048):
     return re.sub(r"[?#][^\s]*", "", value)[:limit]
 
 
+LEVEL_COLORS = {
+    logging.INFO: "32",
+    logging.WARNING: "33",
+    logging.ERROR: "31",
+    logging.CRITICAL: "31",
+}
+
+
+def _enable_windows_ansi(stream):
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.windll.kernel32
+        handle_id = -11 if stream is sys.stdout else -12
+        handle = kernel32.GetStdHandle(handle_id)
+        if not handle or handle == -1:
+            return False
+        mode = wintypes.DWORD()
+        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            return False
+        if mode.value & 0x0004:
+            return True
+        return bool(kernel32.SetConsoleMode(handle, mode.value | 0x0004))
+    except Exception:
+        return False
+
+
+def _supports_color(stream):
+    if stream is None or not callable(getattr(stream, "isatty", None)) or not stream.isatty():
+        return False
+    if "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
+        return False
+    if sys.platform == "win32":
+        return _enable_windows_ansi(stream)
+    return True
+
+
 class DiagnosticFormatter(logging.Formatter):
+    def __init__(self, fmt=None, datefmt=None, *, use_color=False):
+        super().__init__(fmt, datefmt)
+        self.use_color = use_color
+
+    def format(self, record):
+        rendered = super().format(record)
+        if self.use_color and (code := LEVEL_COLORS.get(record.levelno)):
+            if hasattr(record, "asctime") and rendered.startswith(record.asctime):
+                rest = rendered[len(record.asctime):]
+                idx = rest.find(record.levelname)
+                if idx != -1 and not rest[:idx].strip():
+                    end = len(record.asctime) + idx + len(record.levelname)
+                    return f"\033[{code}m{rendered[:end]}\033[0m{rendered[end:]}"
+            elif rendered.startswith(record.levelname):
+                end = len(record.levelname)
+                return f"\033[{code}m{rendered[:end]}\033[0m{rendered[end:]}"
+        return rendered
+
     def formatException(self, exc_info):
         trace = super().formatException(exc_info)
         return re.sub(r"(https?://[^\s?#]+)[?#][^\s]*", r"\1", trace)
@@ -174,7 +231,7 @@ class Job:
 
 class Handler(BaseHTTPRequestHandler):
     def handle_one_request(self):
-        self.request_id = uuid4().hex
+        self.request_id = uuid4().hex[:12]
         self.response_started = False
         self.status = None
         started = monotonic()
@@ -612,9 +669,8 @@ class Server(ThreadingHTTPServer):
 
 
 def main(argv=None):
-    # TODO: Improve server log colors: red for errors, yellow for warnings, and green for info messages.
     handler = logging.StreamHandler()
-    handler.setFormatter(DiagnosticFormatter("%(asctime)s %(levelname)s %(message)s"))
+    handler.setFormatter(DiagnosticFormatter("%(asctime)s %(levelname)7s %(message)s", use_color=_supports_color(handler.stream)))
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-p", "--port", type=int, default=8765)
