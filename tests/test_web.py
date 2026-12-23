@@ -80,7 +80,7 @@ class WebTests(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     self.assertEqual(response.headers.get_content_type(), mime)
                     self.assertIn(marker, response.read())
-                    self.assertTrue(response.getheader("X-Request-ID"))
+                    self.assertEqual(len(response.getheader("X-Request-ID") or ""), 12)
                     seen.add(response.getheader("X-Request-ID"))
                 finally:
                     client.close()
@@ -289,6 +289,43 @@ class WebTests(unittest.TestCase):
     def test_non_object_json_is_rejected(self):
         status, _ = self.request("/api/download", "POST", ["sample.extension"])
         self.assertEqual(status, 400)
+
+    def test_diagnostic_formatter_colors_levels_without_mutating_record(self):
+        import logging
+
+        colored = web.DiagnosticFormatter("%(asctime)s %(levelname)7s %(message)s", use_color=True)
+        plain = web.DiagnosticFormatter("%(asctime)s %(levelname)7s %(message)s", use_color=False)
+        for level, name, code in [
+            (logging.INFO, "INFO", "32"),
+            (logging.WARNING, "WARNING", "33"),
+            (logging.ERROR, "ERROR", "31"),
+            (logging.CRITICAL, "CRITICAL", "31"),
+        ]:
+            with self.subTest(level=name):
+                record = logging.LogRecord("test", level, __file__, 1, "hello", (), None)
+                plain_line = plain.format(record)
+                prefix = f"{record.asctime} {name:>7}"
+                self.assertEqual(colored.format(record), f"\033[{code}m{prefix}\033[0m hello")
+                self.assertEqual(record.levelname, name)
+                self.assertEqual(plain_line, f"{prefix} hello")
+
+    def test_supports_color_respects_tty_and_no_color(self):
+        import os
+
+        class FakeStream:
+            def __init__(self, tty):
+                self._tty = tty
+            def isatty(self):
+                return self._tty
+
+        self.assertFalse(web._supports_color(FakeStream(False)))
+        with patch.dict(os.environ, {}, clear=True), patch.object(web.sys, "platform", "linux"):
+            self.assertTrue(web._supports_color(FakeStream(True)))
+        with patch.dict(os.environ, {"NO_COLOR": "1"}, clear=True), patch.object(web.sys, "platform", "linux"):
+            self.assertFalse(web._supports_color(FakeStream(True)))
+        with patch.dict(os.environ, {}, clear=True), patch.object(web.sys, "platform", "win32"),                 patch.object(web, "_enable_windows_ansi", return_value=True) as enable:
+            self.assertTrue(web._supports_color(FakeStream(True)))
+            enable.assert_called_once()
 
 
 if __name__ == "__main__":
