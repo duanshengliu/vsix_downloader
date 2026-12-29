@@ -785,6 +785,14 @@ $('get-download-command').addEventListener('click',async()=>{
 });
 $('copy-download-command').addEventListener('click',copyDownloadCommand);
 $('command-tool').addEventListener('change',()=>{commandMessage='';renderDownloadCommand();});
+const STATS_HIT_URL='https://vsix-stats.1069033158.workers.dev/hit';
+function reportVsixDownload(){
+  if(!STATIC_MODE)return;
+  try{
+    if(navigator.sendBeacon)navigator.sendBeacon(STATS_HIT_URL);
+    else fetch(STATS_HIT_URL,{method:'POST',mode:'cors',keepalive:true}).catch(()=>{});
+  }catch{}
+}
 async function downloadToBrowser(){
   const serial=detailSerial;
   browserResolving=true;browserError=null;
@@ -797,6 +805,7 @@ async function downloadToBrowser(){
     document.body.append(link);
     link.click();
     link.remove();
+    reportVsixDownload();
   }catch(error){
     if(serial===detailSerial)browserError=t('error')+': '+error.message;
   }finally{browserResolving=false;updateDestination();}
