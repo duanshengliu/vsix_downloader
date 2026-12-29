@@ -7,6 +7,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA44F" alt="MIT License"></a>
   <a href="https://github.com/duanshengliu/vsix_downloader/actions/workflows/ci.yml"><img src="https://github.com/duanshengliu/vsix_downloader/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="CI status"></a>
   <a href="https://duanshengliu.github.io/vsix_downloader/"><img src="https://img.shields.io/badge/Web-Open%20online-2874C6" alt="Use online"></a>
+  <a href="https://duanshengliu.github.io/vsix_downloader/"><img src="https://vsix-stats.1069033158.workers.dev/badge.svg" alt="VSIX Downloads"></a>
 </p>
 
 [简体中文](README.md) | **English**
